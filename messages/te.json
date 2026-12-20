@@ -1,0 +1,30 @@
+{
+  "appTitle": "తెలుగు AI వీడియో స్టూడియో",
+  "appSubtitle": "చిన్న మోషన్-కామిక్ వీడియోల కోసం మీ ప్రైవేట్ క్లౌడ్ స్టూడియో",
+  "phaseBadge": "దశ 0 · పునాది సిద్ధం",
+  "languageToggle": "English",
+  "statusCardTitle": "క్లౌడ్ స్థితి",
+  "statusChecking": "తనిఖీ చేస్తోంది...",
+  "statusHealthy": "సేవ సిద్ధంగా ఉంది",
+  "statusUnavailable": "సేవ తాత్కాలికంగా అందుబాటులో లేదు",
+  "statusCommitLabel": "బిల్డ్",
+  "statusStorageLabel": "స్టోరేజ్",
+  "statusWorkerLabel": "వర్కర్",
+  "statusCronLabel": "క్రాన్",
+  "statusCronOff": "ఆఫ్ (డిపెండెన్సీ లేదు)",
+  "previewSectionTitle": "రాబోయే విభాగాలు",
+  "previewNewVideoTitle": "కొత్త వీడియో",
+  "previewNewVideoDesc": "మీ ఐడియాను తెలుగులో లేదా ఇంగ్లీషులో రాసి, పాత్రలను ఎంచుకుని 15–30 సెకన్ల వీడియో తయారు చేయండి.",
+  "previewCharactersTitle": "పాత్రలు",
+  "previewCharactersDesc": "బంటి, చిట్టి, తాత, అమ్మమ్మ — స్థిరమైన ఆమోదిత పాత్ర ప్యాక్‌లు.",
+  "previewLibraryTitle": "లైబ్రరీ",
+  "previewLibraryDesc": "మీరు తయారు చేసిన వీడియోలను చూడండి, డౌన్‌లోడ్ చేయండి లేదా షేర్ చేయండి.",
+  "comingSoon": "తదుపరి దశల్లో వస్తుంది",
+  "privacyNote": "ఈ టూల్ కేవలం క్లౌడ్‌లోనే నడుస్తుంది. మీ ల్యాప్‌టాప్‌లో ఎలాంటి ప్రాసెసింగ్ జరగదు.",
+  "characters": {
+    "banti": "బంటి",
+    "chitti": "చిట్టి",
+    "thatha": "తాత",
+    "ammamma": "అమ్మమ్మ"
+  }
+}

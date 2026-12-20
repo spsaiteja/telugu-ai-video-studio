@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Next.js build output
+.next/
+out/
+next-env.d.ts
+
+# Test & coverage
+coverage/
+*.tsbuildinfo
+
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Vercel / local tooling
+.vercel/
+.DS_Store
+Thumbs.db
+
+# Python worker artifacts
+worker/**/__pycache__/
+worker/**/*.py[cod]
+worker/.venv/
+worker/.pytest_cache/
+
+# Rendered media / temp outputs
+tmp/
+*.mp4
+*.wav
+*.ass

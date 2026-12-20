@@ -1,0 +1,30 @@
+{
+  "appTitle": "Telugu AI Video Studio",
+  "appSubtitle": "Private cloud studio for short Telugu motion-comic videos",
+  "phaseBadge": "Phase 0 · Foundation Ready",
+  "languageToggle": "తెలుగు",
+  "statusCardTitle": "Cloud Status",
+  "statusChecking": "Checking...",
+  "statusHealthy": "Service ready",
+  "statusUnavailable": "Service temporarily unavailable",
+  "statusCommitLabel": "Build",
+  "statusStorageLabel": "Storage",
+  "statusWorkerLabel": "Worker",
+  "statusCronLabel": "Cron",
+  "statusCronOff": "Off (no dependency)",
+  "previewSectionTitle": "Upcoming Sections",
+  "previewNewVideoTitle": "New Video",
+  "previewNewVideoDesc": "Type your idea in Telugu or English, pick characters, and create a 15–30 s video.",
+  "previewCharactersTitle": "Characters",
+  "previewCharactersDesc": "Banti, Chitti, Thatha, Ammamma — fixed, approved character asset packs.",
+  "previewLibraryTitle": "Library",
+  "previewLibraryDesc": "Watch, download, or share your created videos.",
+  "comingSoon": "Coming in later phases",
+  "privacyNote": "All production processing runs in the cloud. Nothing runs on your laptop.",
+  "characters": {
+    "banti": "Banti",
+    "chitti": "Chitti",
+    "thatha": "Thatha",
+    "ammamma": "Ammamma"
+  }
+}
