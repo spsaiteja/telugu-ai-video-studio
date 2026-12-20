@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  serverExternalPackages: ["@vercel/sandbox"],
   env: {
     NEXT_PUBLIC_APP_COMMIT_SHA:
       process.env.VERCEL_GIT_COMMIT_SHA ??

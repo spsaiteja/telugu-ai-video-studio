@@ -1,6 +1,8 @@
 # Supabase migrations (`supabase/`)
 
-Migrations will be added in **Phase 3** (and minimal POC tables in Phase 2 as approved).
+Phase 1 minimal migration: [migrations/0000_phase1_flags.sql](migrations/0000_phase1_flags.sql) (`app_flags` table + `telugu-studio-media` private bucket note).
+
+Full application migrations will be added in **Phase 3** (and minimal POC tables in Phase 2 as approved).
 
 Owner decisions required in `0001_init.sql`:
 - **OQ-01:** No cron dependency; handle paused DB gracefully with `DB_PAUSED` message.
