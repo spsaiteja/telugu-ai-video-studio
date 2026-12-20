@@ -1,7 +1,7 @@
 # PHASE_REPORT_0.md — Phase 0 Foundation Report
 
 - **Date:** `2026-12-20`
-- **Status:** Local Phase 0 foundation **complete & verified**; **waiting for owner to connect GitHub repository and cloud deployment** (no cloud resources created, no Phase 1 work started).
+- **Status:** **Phase 0 COMPLETE & LIVE-VERIFIED** on `https://telugu-ai-video-studio.vercel.app/` (`AC-P0-1..4` PASS; visual screenshot capture blocked because `chrome_devtools` MCP is unavailable). **STOPPED before Phase 1** waiting for owner approval.
 
 ---
 
@@ -53,14 +53,16 @@
 
 ## 3. GitHub Repository and Deployment Status
 
-- **Local Git status:** This directory is **not yet initialized as a Git repository** (`fatal: not a git repository`), and **no GitHub remote** exists.
-- **Cloud deployment status:** **Not yet deployed.** No Vercel/Netlify/Render project has been created, and no cloud resources requiring payment were provisioned.
-- **To connect GitHub + cloud hosting (owner action):**
-  1. Create a GitHub repository (e.g., `telugu-ai-video-studio`).
-  2. Connect this folder as a Git repo and push `main` (without committing `.env*` or secrets).
-  3. Import the GitHub repo into your chosen host (root directory = repo root):
-     - **Non-monetised Phase 0–1 technical evaluation only:** Vercel Hobby.
-     - **Monetised production:** choose a commercially compliant option (Netlify Free / Render Free / Cloudflare Pages Free for web, or Vercel Pro — see [docs/DECISIONS.md](DECISIONS.md)).
+- **GitHub repository:** https://github.com/spsaiteja/telugu-ai-video-studio.git (`main` → `origin/main`, initial commit `aff6e0fcf0db98df6f716af18f3c2bad20a4bf58`).
+- **Live deployment:** https://telugu-ai-video-studio.vercel.app/ (Vercel Hobby, auto-deploy from `main`).
+  - **Compliance reminder:** Vercel Hobby prohibits commercial/monetised workflows. Use only for non-monetised Phase 0–1 technical evaluation; choose a compliant hosting/worker option (see [docs/DECISIONS.md](DECISIONS.md)) before monetised YouTube production.
+- **Live verification (`2026-12-20T19:48:11Z`):**
+  - `GET /api/health` → **HTTP `200 OK`** (`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS active).
+  - Exact JSON:
+    ```json
+    {"ok":true,"status":"ok","phase":0,"commit":"aff6e0fcf0db98df6f716af18f3c2bad20a4bf58","environment":"production","storage_backend":"supabase","worker_backend":"sandbox","cron_enabled":false,"sandbox_persistent":false,"timestamp":"2026-12-20T19:48:11.249Z"}
+    ```
+  - `GET /` → **HTTP `200 OK`**, `lang="te"`, Telugu title (`తెలుగు AI వీడియో స్టూడియో`), and commit `aff6e0f` present in rendered HTML.
 
 ---
 
@@ -80,7 +82,7 @@ All checks executed on `2026-12-20` (Node `v20.11.0`, npm `10.4.0`, zero live AI
 | `npm audit` (full) | `npm audit` | **WARN** | 5 advisories total (adds dev-only `vitest@3.2.7` / `tinypool <=2.1.1` / `@vitest/mocker`, fixed in major `vitest@5.1.2` — 2 moderate, 1 high, 2 critical) |
 
 ### Phase 0 Acceptance Criteria
-- `AC-P0-1` (Deployed `/api/health` HTTP 200 with commit SHA): **PENDING** (awaiting GitHub repo + host connection). Verified locally via `next start` probe (`HTTP 200`).
+- `AC-P0-1` (Deployed `/api/health` HTTP 200 with commit SHA): **PASS** (`https://telugu-ai-video-studio.vercel.app/api/health` returned HTTP `200` with `commit: "aff6e0fcf0db98df6f716af18f3c2bad20a4bf58"`).
 - `AC-P0-2` (`lint`, `typecheck`, `test`, `build` pass with 0 live API calls): **PASS**.
 - `AC-P0-3` (No secrets in client bundle): **PASS** (`0` matches in `.next/static`).
 - `AC-P0-4` (`.env.example` free of `*BILLING*`/`*PAID*`; no GitHub Actions workflows): **PASS**.
@@ -89,7 +91,7 @@ All checks executed on `2026-12-20` (Node `v20.11.0`, npm `10.4.0`, zero live AI
 
 ## 5. Remaining Blockers
 
-1. **GitHub repository & hosting connection:** Owner needs to create the GitHub repo and connect the hosting provider to complete live deployment and obtain the deployed URL for `AC-P0-1`.
+1. **Visual screenshot capture:** The browser subagent could not capture screenshots because the `chrome_devtools` MCP server is not available in this environment. Owner can visually check `https://telugu-ai-video-studio.vercel.app/` on Android Chrome (360 px) or enable Chrome remote debugging / DevTools MCP.
 2. **Hosting compliance decision before monetised production:** Because generated videos may be monetised on YouTube, Vercel Hobby cannot be used for monetised production. Owner must decide which compliant host + worker runtime to use before going live with monetised content (see [docs/DECISIONS.md](DECISIONS.md)).
 3. **Dependency audit upgrades (non-blocking for Phase 0 skeleton, resolve before production):** `next@15.5.31` (bundled `postcss`) and `vitest@3.2.7` (`tinypool`) show advisories requiring major upgrades (`next@16.5.3`, `vitest@5.1.2`). Recommend upgrading alongside Node 22 LTS if owner approves.
 4. **Node version warning:** Local machine runs `v20.11.0`; `eslint-visitor-keys@5.0.1` expects `^20.19.0 || ^22.13.0 || >=24`. Also `eslint@9.39.5` shows a deprecation notice.
@@ -99,7 +101,7 @@ All checks executed on `2026-12-20` (Node `v20.11.0`, npm `10.4.0`, zero live AI
 
 ## 6. Screenshots of the Deployed Application
 
-**Not yet available** — the application is not yet pushed to GitHub or deployed to a cloud host, so there is no live deployed URL to screenshot. Once you connect the repo and host and share the URL, I can capture and verify mobile (`360 px`) screenshots of the live deployed app.
+**Could not capture automatically** — the browser subagent reported that the `chrome_devtools` MCP server is not available in this environment. Live HTTP verification passed on both `/` and `/api/health`. To enable automated screenshots later: enable remote debugging in Chrome (`chrome://inspect/#remote-debugging`) and ensure the Chrome DevTools MCP plugin is connected.
 
 ---
 
