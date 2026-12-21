@@ -104,13 +104,22 @@ export default function AdminPocSmokePage() {
           </span>
           <h1 className="mt-1 text-2xl font-bold">Sandbox &amp; Telugu Shaping Smoke Test</h1>
         </div>
-        <Link
-          href="/admin/tts-bakeoff"
-          className="inline-flex min-h-12 items-center rounded-xl border px-4 text-base font-semibold"
-          style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
-        >
-          TTS Bake-off →
-        </Link>
+        <div className="flex gap-2">
+          <Link
+            href="/admin/poc"
+            className="inline-flex min-h-12 items-center rounded-xl border px-4 text-base font-semibold"
+            style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+          >
+            POC Video →
+          </Link>
+          <Link
+            href="/admin/tts-bakeoff"
+            className="inline-flex min-h-12 items-center rounded-xl border px-4 text-base font-semibold"
+            style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+          >
+            TTS
+          </Link>
+        </div>
       </header>
 
       <section

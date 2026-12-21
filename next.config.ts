@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   serverExternalPackages: ["@vercel/sandbox"],
+  outputFileTracingIncludes: {
+    "/api/admin/poc/run": ["./worker/poc_render.py", "./worker/fixtures/poc_script.json"],
+  },
   env: {
     NEXT_PUBLIC_APP_COMMIT_SHA:
       process.env.VERCEL_GIT_COMMIT_SHA ??

@@ -1,0 +1,53 @@
+{
+  "title_te": "తాత కళ్లద్దాలు ఎక్కడ?",
+  "scenes": [
+    {
+      "idx": 0,
+      "background_prompt": "Warm cozy Indian village living room, flat cartoon style, no people, no text",
+      "lines": [
+        {
+          "character": "thatha",
+          "text_te": "అయ్యో బంటి! నా కళ్లద్దాలు ఎక్కడా కనిపించడం లేదు!",
+          "emotion": "surprised"
+        },
+        {
+          "character": "banti",
+          "text_te": "కంగారు పడకు తాత! నేను ఇప్పుడే వెతికి ఇస్తాను.",
+          "emotion": "happy"
+        }
+      ]
+    },
+    {
+      "idx": 1,
+      "background_prompt": "Sunny Indian home courtyard garden with mango tree and plants, flat cartoon style, no people, no text",
+      "lines": [
+        {
+          "character": "banti",
+          "text_te": "మంచం కింద చూశాను, తోటలో చూశాను, అక్కడ లేవు తాత!",
+          "emotion": "neutral"
+        },
+        {
+          "character": "thatha",
+          "text_te": "మరి నాకు టీవీ చూడటం ఎలా? ఏమైపోయాయిరా?",
+          "emotion": "surprised"
+        }
+      ]
+    },
+    {
+      "idx": 2,
+      "background_prompt": "Bright cheerful Indian kitchen and dining corner, flat cartoon style, no people, no text",
+      "lines": [
+        {
+          "character": "banti",
+          "text_te": "హాహాహా! తాత, ఒకసారి అద్దంలో చూడు! కళ్లద్దాలు నీ తల మీదే ఉన్నాయి!",
+          "emotion": "happy"
+        },
+        {
+          "character": "thatha",
+          "text_te": "అరే! నిజమే! నా తల మీద పెట్టుకుని ఇల్లంతా వెతికానా!",
+          "emotion": "happy"
+        }
+      ]
+    }
+  ]
+}
