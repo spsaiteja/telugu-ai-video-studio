@@ -31,32 +31,34 @@ HEIGHT = 1280
 FPS = 24
 MAX_DURATION_MS = 30_000
 MIN_SCENE_MS = 3_000
-LINE_GAP_MS = 180
-SCENE_PAD_MS = 450
-TRANSITION_MS = 300
-ENTER_MS = 400
+LINE_GAP_MS = 120
+SCENE_PAD_MS = 280
+TRANSITION_MS = 260
+ENTER_MS = 380
 RMS_WINDOW_MS = 80
 
 VOICE_PROFILES: dict[str, dict[str, Any]] = {
     "banti": {
         "model": f"{VOICES_DIR}/te_IN-padmavathi-medium.onnx",
-        "pitch_factor": 1.14,  # brighter/younger playful voice
+        # Very gentle pitch nudge avoids chipmunk/warble artifacts from heavy asetrate/atempo
+        "pitch_factor": 1.04,
         "speed_factor": 1.04,
     },
     "thatha": {
         "model": f"{VOICES_DIR}/te_IN-venkatesh-medium.onnx",
-        "pitch_factor": 0.91,  # warmer grandfather pitch
-        "speed_factor": 0.94,
+        # Pure un-shifted Venkatesh voice (scored 4.0/5 in Phase 1 bake-off!)
+        "pitch_factor": 1.00,
+        "speed_factor": 1.00,
     },
     "chitti": {
         "model": f"{VOICES_DIR}/te_IN-padmavathi-medium.onnx",
-        "pitch_factor": 1.22,
-        "speed_factor": 1.06,
+        "pitch_factor": 1.08,
+        "speed_factor": 1.05,
     },
     "ammamma": {
         "model": f"{VOICES_DIR}/te_IN-padmavathi-medium.onnx",
-        "pitch_factor": 0.90,
-        "speed_factor": 0.92,
+        "pitch_factor": 0.95,
+        "speed_factor": 0.96,
     },
 }
 
@@ -344,11 +346,23 @@ def synthesize_line(character: str, text_te: str, out_wav: Path) -> int:
 
     pf = float(profile["pitch_factor"])
     sf = float(profile["speed_factor"])
-    atempo = max(0.5, min(2.0, sf / pf))
-    af = f"asetrate={int(sr * pf)},aresample=24000,atempo={atempo:.4f}"
+    filters: list[str] = [
+        # Trim Piper's leading/trailing dead silence so dialogue feels snappy
+        "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-40dB",
+        "areverse",
+        "silenceremove=start_periods=1:start_silence=0.06:start_threshold=-40dB",
+        "areverse",
+    ]
+    if abs(pf - 1.0) > 0.001:
+        atempo = max(0.5, min(2.0, sf / pf))
+        filters.append(f"asetrate={int(sr * pf)},aresample=48000,atempo={atempo:.4f}")
+    elif abs(sf - 1.0) > 0.001:
+        filters.append(f"atempo={max(0.5, min(2.0, sf)):.4f},aresample=48000")
+    else:
+        filters.append("aresample=48000")
 
     subprocess.run(
-        [FFMPEG, "-y", "-i", str(raw_wav), "-af", af, "-ac", "1", "-ar", "24000", str(out_wav)],
+        [FFMPEG, "-y", "-i", str(raw_wav), "-af", ",".join(filters), "-ac", "1", "-ar", "48000", str(out_wav)],
         check=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -376,8 +390,14 @@ def compute_mouth_envelope(wav_path: Path, window_ms: int = RMS_WINDOW_MS) -> li
         chunk = samples[i * win : (i + 1) * win]
         rms_vals.append(float(np.sqrt(np.mean(chunk * chunk))))
     peak = max(rms_vals) if rms_vals else 0.0
-    threshold = 0.25 * peak
-    return [v > threshold and peak > 120.0 for v in rms_vals]
+    threshold = 0.28 * peak
+    raw_open = [v > threshold and peak > 140.0 for v in rms_vals]
+    # Smooth 1-window flicker so mouth flaps read naturally instead of jittering
+    smoothed = list(raw_open)
+    for i in range(1, len(raw_open) - 1):
+        if raw_open[i - 1] == raw_open[i + 1] and raw_open[i] != raw_open[i - 1]:
+            smoothed[i] = raw_open[i - 1]
+    return smoothed
 
 
 def wrap_telugu_caption(text: str, max_chars: int = 24) -> str:
@@ -448,14 +468,17 @@ def compose_scene_frame(
     dur = max(1, scene["duration_ms"])
     progress = max(0.0, min(1.0, scene_t_ms / dur))
 
-    # Slow camera push: 1.00 -> 1.06 crop from pre-scaled 1.08x background
-    zoom = 1.0 + 0.06 * progress
-    crop_w = int(round(bg_scaled.width / zoom))
-    crop_h = int(round(bg_scaled.height / zoom))
-    left = (bg_scaled.width - crop_w) // 2
-    top = (bg_scaled.height - crop_h) // 2
-    frame = bg_scaled.crop((left, top, left + crop_w, top + crop_h)).resize(
-        (WIDTH, HEIGHT), Image.Resampling.BILINEAR
+    # Smooth sub-pixel camera push (1.00 -> 1.045) via floating-point affine transform
+    # Avoids integer-crop judder on slow zoom!
+    zoom = 1.0 + 0.045 * progress
+    inv_z = 1.0 / zoom
+    sx = (bg_scaled.width - WIDTH * inv_z) * 0.5
+    sy = (bg_scaled.height - HEIGHT * inv_z) * 0.5
+    frame = bg_scaled.transform(
+        (WIDTH, HEIGHT),
+        Image.Transform.AFFINE,
+        (inv_z, 0.0, sx, 0.0, inv_z, sy),
+        resample=Image.Resampling.BILINEAR,
     ).convert("RGBA")
 
     # Determine active speaking line
@@ -526,9 +549,9 @@ def compose_scene_frame(
         enter_p = ease_out_cubic(scene_t_ms / ENTER_MS)
         slide_offset = int((1.0 - enter_p) * 160 * dir_sign)
 
-        # Idle vertical bob (+ stronger bob while speaking)
-        bob_amp = 10 if is_speaking else 6
-        bob_y = int(round(math.sin(2.0 * math.pi * 1.5 * (scene_t_ms / 1000.0) + dir_sign) * bob_amp))
+        # Idle vertical bob (+ gentle lively bob while speaking)
+        bob_amp = 7 if is_speaking else 4
+        bob_y = int(round(math.sin(2.0 * math.pi * 1.1 * (scene_t_ms / 1000.0) + dir_sign) * bob_amp))
 
         px = x_center - sprite.width // 2 + slide_offset
         py = baseline_y - sprite.height + bob_y
@@ -686,7 +709,7 @@ def main() -> None:
         + f";{labels}amix=inputs={len(all_lines)}:normalize=0,atrim=0:{total_s:.3f},loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     )
     subprocess.run(
-        [FFMPEG, "-y", *inputs, "-filter_complex", filter_complex, "-map", "[out]", "-ar", "24000", "-ac", "1", str(mix_wav)],
+        [FFMPEG, "-y", *inputs, "-filter_complex", filter_complex, "-map", "[out]", "-ar", "48000", "-ac", "2", str(mix_wav)],
         check=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -699,8 +722,11 @@ def main() -> None:
             "-i", str(raw_mp4),
             "-i", str(mix_wav),
             "-vf", f"ass={ass_path}:fontsdir={FONTS_DIR}",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "128k",
+            "-r", str(FPS),
+            "-fps_mode", "cfr",
+            "-c:v", "libx264", "-profile:v", "main", "-level", "3.1",
+            "-tune", "animation", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
             "-movflags", "+faststart",
             "-shortest",
             str(final_mp4),
