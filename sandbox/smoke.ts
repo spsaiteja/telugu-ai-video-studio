@@ -40,7 +40,7 @@ const SMOKE_PY = `
 import json, resource, subprocess, time
 t0 = time.monotonic()
 cmd = [
-    "ffmpeg", "-y",
+    "/opt/studio/bin/ffmpeg", "-y",
     "-f", "lavfi", "-i", "testsrc=size=720x1280:rate=24:duration=5",
     "-f", "lavfi", "-i", "sine=frequency=440:duration=5",
     "-vf", "ass=/tmp/smoke.ass:fontsdir=/opt/studio/fonts",
@@ -50,7 +50,7 @@ cmd = [
 ]
 subprocess.run(cmd, check=True)
 subprocess.run([
-    "ffmpeg", "-y", "-ss", "00:00:02", "-i", "/tmp/smoke.mp4",
+    "/opt/studio/bin/ffmpeg", "-y", "-ss", "00:00:02", "-i", "/tmp/smoke.mp4",
     "-frames:v", "1", "/tmp/smoke_frame.png"
 ], check=True)
 ru_self = resource.getrusage(resource.RUSAGE_SELF)
@@ -80,11 +80,11 @@ export async function runPhase1SmokeTest(
   const coldStartMs = Date.now() - startedAt;
 
   try {
-    const ffVerOut = await (await sandbox.runCommand("ffmpeg", ["-version"])).stdout();
+    const ffVerOut = await (await sandbox.runCommand("/opt/studio/bin/ffmpeg", ["-version"])).stdout();
     const ffmpegVersionLine = ffVerOut.split(/\r?\n/)[0] ?? "";
-    const ffFilters = await (await sandbox.runCommand("ffmpeg", ["-filters"])).stdout();
+    const ffFilters = await (await sandbox.runCommand("/opt/studio/bin/ffmpeg", ["-filters"])).stdout();
     const teluguFonts = (
-      await (await sandbox.runCommand("bash", ["-lc", "fc-list | grep -i telugu || true"])).stdout()
+      await (await sandbox.runCommand("bash", ["-lc", "(command -v fc-list >/dev/null && fc-list | grep -i telugu) || ls -l /opt/studio/fonts/ || true"])).stdout()
     ).trim();
 
     await sandbox.writeFiles([

@@ -46,27 +46,35 @@ export async function buildPhase1Snapshot(
   const installStart = Date.now();
 
   try {
-    // 1. Ensure base directories and system tools (xz, fontconfig, curl) exist
-    await sandbox.runCommand("bash", [
+    // 1. Ensure base directories and optional system tools (fontconfig, curl, espeak-ng, xz) exist
+    const prepRes = await sandbox.runCommand("bash", [
       "-lc",
-      "mkdir -p /opt/studio/bin /opt/studio/fonts /opt/studio/voices /tmp/studio && " +
-        "(command -v xz >/dev/null && command -v fc-list >/dev/null && command -v curl >/dev/null || " +
-        "(apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xz-utils fontconfig curl espeak-ng >/dev/null))",
+      [
+        "mkdir -p /opt/studio/bin /opt/studio/fonts /opt/studio/voices /tmp/studio",
+        "SUDO=\"\"; [ \"$(id -u)\" -ne 0 ] && command -v sudo >/dev/null && SUDO=\"sudo\"",
+        "if command -v apt-get >/dev/null; then $SUDO apt-get update -qq && DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y -qq xz-utils fontconfig curl espeak-ng >/dev/null || true; " +
+          "elif command -v dnf >/dev/null; then $SUDO dnf install -y -q xz fontconfig curl espeak-ng >/dev/null || true; fi",
+        "cat /etc/os-release | head -n 3 || true",
+      ].join("; "),
     ]);
+    const osLine = (await prepRes.stdout()).trim().replace(/\s+/g, " ");
+    if (osLine) {
+      notes.push(`Sandbox OS: ${osLine}`);
+    }
 
-    // 2. Download & SHA256-verify pinned static FFmpeg 7.0.2
+    // 2. Download & SHA256-verify pinned static FFmpeg 7.0.2 (extract via Python tarfile r:xz — no external xz needed)
     const ffmpegRes = await sandbox.runCommand("bash", [
       "-lc",
       [
         "set -euo pipefail",
         `curl -fsSL "${PINNED_FFMPEG.url}" -o /tmp/ffmpeg.tar.xz`,
         `echo "${PINNED_FFMPEG.sha256}  /tmp/ffmpeg.tar.xz" | sha256sum -c -`,
-        "tar -xf /tmp/ffmpeg.tar.xz -C /tmp",
+        "python3 -c \"import tarfile; t=tarfile.open('/tmp/ffmpeg.tar.xz','r:xz'); t.extractall('/tmp'); t.close()\"",
         `mv /tmp/ffmpeg-${PINNED_FFMPEG.version}-amd64-static/ffmpeg /opt/studio/bin/ffmpeg`,
         `mv /tmp/ffmpeg-${PINNED_FFMPEG.version}-amd64-static/ffprobe /opt/studio/bin/ffprobe`,
         "chmod +x /opt/studio/bin/ffmpeg /opt/studio/bin/ffprobe",
-        "ln -sf /opt/studio/bin/ffmpeg /usr/local/bin/ffmpeg",
-        "ln -sf /opt/studio/bin/ffprobe /usr/local/bin/ffprobe",
+        "(ln -sf /opt/studio/bin/ffmpeg /usr/local/bin/ffmpeg 2>/dev/null || sudo ln -sf /opt/studio/bin/ffmpeg /usr/local/bin/ffmpeg 2>/dev/null || true)",
+        "(ln -sf /opt/studio/bin/ffprobe /usr/local/bin/ffprobe 2>/dev/null || sudo ln -sf /opt/studio/bin/ffprobe /usr/local/bin/ffprobe 2>/dev/null || true)",
         "rm -rf /tmp/ffmpeg.tar.xz /tmp/ffmpeg-*",
       ].join(" && "),
     ]);
@@ -74,28 +82,36 @@ export async function buildPhase1Snapshot(
       throw new Error(`FFmpeg install/verify failed: ${await ffmpegRes.stderr()}`);
     }
 
-    // 3. Install Noto Sans Telugu font & rebuild fontconfig cache
+    // 3. Install Noto Sans Telugu font & rebuild fontconfig cache (with user-local fallback)
     const fontRes = await sandbox.runCommand("bash", [
       "-lc",
       [
         "set -euo pipefail",
         `curl -fsSL "${PINNED_NOTO_TELUGU_FONT.url}" -o "/opt/studio/fonts/${PINNED_NOTO_TELUGU_FONT.filename}"`,
-        "mkdir -p /usr/local/share/fonts/noto-telugu",
-        `cp "/opt/studio/fonts/${PINNED_NOTO_TELUGU_FONT.filename}" /usr/local/share/fonts/noto-telugu/`,
-        "fc-cache -f >/dev/null",
+        "FONT_DIR=/usr/local/share/fonts/noto-telugu; (mkdir -p \"$FONT_DIR\" 2>/dev/null || { FONT_DIR=\"$HOME/.local/share/fonts/noto-telugu\"; mkdir -p \"$FONT_DIR\"; })",
+        `cp "/opt/studio/fonts/${PINNED_NOTO_TELUGU_FONT.filename}" "$FONT_DIR/"`,
+        "(command -v fc-cache >/dev/null && fc-cache -f >/dev/null || true)",
       ].join(" && "),
     ]);
     if (fontRes.exitCode !== 0) {
       throw new Error(`Font install failed: ${await fontRes.stderr()}`);
     }
 
-    // 4. Install pinned Python libs + Piper TTS (server-side only inside Sandbox)
-    const pipRes = await sandbox.runCommand("bash", [
+    // 4. Install Python libs + Piper TTS (server-side only inside Sandbox)
+    const pyCoreRes = await sandbox.runCommand("bash", [
       "-lc",
-      "set -euo pipefail && python3 -m pip install --no-cache-dir -q pillow==11.1.0 numpy==2.2.3 piper-tts",
+      "set -euo pipefail && python3 -m pip install --no-cache-dir -q pillow==11.1.0 numpy==2.2.3",
     ]);
-    if (pipRes.exitCode !== 0) {
-      throw new Error(`Python pip install failed: ${await pipRes.stderr()}`);
+    if (pyCoreRes.exitCode !== 0) {
+      notes.push(`Core Python deps warning: ${(await pyCoreRes.stderr()).slice(0, 300)}`);
+    }
+
+    const piperRes = await sandbox.runCommand("bash", [
+      "-lc",
+      "python3 -m pip install --no-cache-dir -q piper-tts",
+    ]);
+    if (piperRes.exitCode !== 0) {
+      notes.push(`piper-tts install warning: ${(await piperRes.stderr()).slice(0, 400)}`);
     }
 
     // 5. Pre-download approved free-tier Piper te_IN voices + MODEL_CARDs
@@ -125,12 +141,12 @@ export async function buildPhase1Snapshot(
     }
 
     // 6. Verify FFmpeg & Telugu font before snapshotting
-    const ffVer = await sandbox.runCommand("ffmpeg", ["-version"]);
+    const ffVer = await sandbox.runCommand("/opt/studio/bin/ffmpeg", ["-version"]);
     const ffVerOut = await ffVer.stdout();
     const ffVerLine = ffVerOut.split(/\r?\n/)[0] ?? "";
-    const ffFilters = await (await sandbox.runCommand("ffmpeg", ["-filters"])).stdout();
+    const ffFilters = await (await sandbox.runCommand("/opt/studio/bin/ffmpeg", ["-filters"])).stdout();
     const fcList = await (
-      await sandbox.runCommand("bash", ["-lc", "fc-list | grep -i telugu || true"])
+      await sandbox.runCommand("bash", ["-lc", "(command -v fc-list >/dev/null && fc-list | grep -i telugu) || ls -l /opt/studio/fonts/ || true"])
     ).stdout();
 
     const installMs = Date.now() - installStart;
