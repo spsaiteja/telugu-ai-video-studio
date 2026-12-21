@@ -15,20 +15,31 @@ export async function POST(request: Request) {
 
   try {
     const result = await buildPhase1Snapshot();
-    const persisted = await setActiveSnapshotId(result.snapshotId, {
-      size_bytes: result.sizeBytes,
-      expires_at: result.expiresAt,
-      indefinite_expiration_supported: result.indefiniteExpirationSupported,
-      ffmpeg_version: result.ffmpegVersionLine,
-      downloaded_voices: result.downloadedVoices,
-      created_at: new Date().toISOString(),
-    });
+    let storedInDatabase = false;
+    let dbWarning: string | null = null;
+    try {
+      const persisted = await setActiveSnapshotId(result.snapshotId, {
+        size_bytes: result.sizeBytes,
+        expires_at: result.expiresAt,
+        indefinite_expiration_supported: result.indefiniteExpirationSupported,
+        ffmpeg_version: result.ffmpegVersionLine,
+        downloaded_voices: result.downloadedVoices,
+        created_at: new Date().toISOString(),
+      });
+      storedInDatabase = persisted.storedInDatabase;
+    } catch (dbErr) {
+      dbWarning =
+        dbErr instanceof Error
+          ? dbErr.message
+          : "Snapshot created, but failed saving ID to database.";
+    }
 
     return NextResponse.json(
       {
         ok: true,
         ...result,
-        stored_in_database: persisted.storedInDatabase,
+        stored_in_database: storedInDatabase,
+        notes: dbWarning ? [...result.notes, `DB warning: ${dbWarning}`] : result.notes,
       },
       { status: 200, headers: { "Cache-Control": "no-store" } },
     );

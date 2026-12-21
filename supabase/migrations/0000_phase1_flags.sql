@@ -13,7 +13,9 @@ create table if not exists public.app_flags (
 alter table public.app_flags enable row level security;
 
 -- Default deny for anon/authenticated until Phase 3 role policies exist.
--- Server-side Next.js API routes read/write this table only behind ADMIN_POC_TOKEN.
+-- Explicit grants for server-side service_role only (never exposed to browser or Sandbox).
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.app_flags to service_role;
 
 insert into public.app_flags (key, value)
 values
