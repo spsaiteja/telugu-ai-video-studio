@@ -1,10 +1,12 @@
 import { buildEphemeralSnapshotRunOptions } from "@/lib/sandbox-runner";
 import { getBakeoffCandidate, TTS_BAKEOFF_LINES } from "@/lib/tts-bakeoff";
+import { normalizeTeluguForTts } from "@/lib/tts-normalize";
 
 export interface BakeoffAudioArtifact {
   lineId: string;
   category: string;
   text_te: string;
+  tts_text: string;
   wavBuffer: Buffer;
   bytes: number;
   synthWallMs: number;
@@ -89,10 +91,16 @@ export async function runPhase1TtsBakeoff(
   const coldStartMs = Date.now() - startedAt;
 
   try {
+    const normalizedLines = TTS_BAKEOFF_LINES.map((l) => ({
+      id: l.id,
+      text_te: l.text_te,
+      tts_text: normalizeTeluguForTts(l.text_te),
+    }));
+
     const payload = {
       model_path: `/opt/studio/voices/${candidate.modelFilename}`,
       card_path: `/opt/studio/voices/${candidate.id}.MODEL_CARD`,
-      lines: TTS_BAKEOFF_LINES.map((l) => ({ id: l.id, text_te: l.text_te })),
+      lines: normalizedLines.map((l) => ({ id: l.id, text_te: l.tts_text })),
     };
 
     await sandbox.writeFiles([
@@ -120,7 +128,7 @@ export async function runPhase1TtsBakeoff(
     const artifacts: BakeoffAudioArtifact[] = [];
     let totalCpuSeconds = 0;
 
-    for (const line of TTS_BAKEOFF_LINES) {
+    for (const line of normalizedLines) {
       const meta = parsed.results.find((r) => r.line_id === line.id);
       const wavBuffer = await sandbox.readFileToBuffer({ path: `/tmp/${line.id}.wav` });
       if (!wavBuffer || wavBuffer.byteLength === 0) {
@@ -129,8 +137,9 @@ export async function runPhase1TtsBakeoff(
       totalCpuSeconds += meta?.cpu_seconds ?? 0;
       artifacts.push({
         lineId: line.id,
-        category: line.category,
+        category: TTS_BAKEOFF_LINES.find((t) => t.id === line.id)?.category ?? "",
         text_te: line.text_te,
+        tts_text: line.tts_text,
         wavBuffer,
         bytes: wavBuffer.byteLength,
         synthWallMs: meta?.synth_wall_ms ?? 0,

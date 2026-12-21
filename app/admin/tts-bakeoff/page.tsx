@@ -13,6 +13,7 @@ interface AudioItem {
   line_id: string;
   category: string;
   text_te: string;
+  tts_text?: string;
   bytes: number;
   synth_wall_ms: number;
   cpu_seconds: number;
@@ -193,6 +194,11 @@ export default function AdminTtsBakeoffPage() {
                       style={{ backgroundColor: "var(--surface-muted)", borderColor: "var(--border)" }}
                     >
                       <p className="text-base font-semibold">{item.text_te}</p>
+                      {item.tts_text && item.tts_text !== item.text_te && (
+                        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+                          TTS input (normalized): {item.tts_text}
+                        </p>
+                      )}
                       <audio controls className="w-full" src={item.signed_url} />
                       <div className="flex flex-wrap items-center gap-4 text-sm">
                         <span>

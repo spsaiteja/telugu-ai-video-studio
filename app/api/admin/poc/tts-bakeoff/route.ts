@@ -83,6 +83,7 @@ export async function POST(request: Request) {
         line_id: artifact.lineId,
         category: artifact.category,
         text_te: artifact.text_te,
+        tts_text: artifact.tts_text,
         bytes: artifact.bytes,
         synth_wall_ms: artifact.synthWallMs,
         cpu_seconds: artifact.cpuSeconds,
