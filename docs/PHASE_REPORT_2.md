@@ -1,7 +1,7 @@
 # PHASE_REPORT_2.md — Phase 2 Cloud POC Video Report
 
 - **Date:** `2026-12-22`
-- **Status:** Phase 2 **code & unit tests complete**; **ready for live cloud POC run (`AC-POC-1..8`)** on `https://telugu-ai-video-studio.vercel.app/admin/poc` (reuses existing Phase 1 snapshot `snap_e00144b7f7075c10ed2f1064e16b` — **no snapshot rebuild needed!**).
+- **Status:** Phase 2 **LIVE FIXTURE POC PASSED (`30.3 s` end-to-end, 100% cloud, $0 spent)** on `https://telugu-ai-video-studio.vercel.app/admin/poc` (reused `snap_e00144b7f7075c10ed2f1064e16b`, zero local compute). Pending owner qualitative review + green badge (`CPU-s` / `mp4_bytes`) + optional free LLM test before starting Phase 3.
 
 ---
 
@@ -32,6 +32,35 @@
 
 ---
 
-## 3. Acceptance Criteria (`AC-POC-1..8`)
-- Pending owner live click on `https://telugu-ai-video-studio.vercel.app/admin/poc` (with optional `0001_phase2_poc_jobs.sql` run in Supabase SQL Editor).
-- Local verification results updated after build below.
+## 3. Live Cloud POC Verification (`2026-12-22`)
+
+### Measured Fixture Run (`Job 0de9d4ee-e327-49c5-9ccd-4bd6449a84cf`)
+- **Source:** `fixture` (`worker/fixtures/poc_script.json` — *"తాత కళ్లద్దాలు ఎక్కడ?"*)
+- **Output:** `3` scenes · `6` lines · **`666` frames** (~`27.75 s` at `24 fps`)
+- **Cold start:** **`1,457 ms`** (`1.46 s`)
+- **Peak RAM:** **`561 MB`**
+- **Total wall time:** **`30,307 ms`** (`30.3 s` — nearly 1× real-time, ~20× faster than the 600 s target)
+
+| Stage | Status | Wall Time |
+|---|---|---|
+| `story` | `done` | `0 ms` |
+| `script` | `done` | `0 ms` |
+| `backgrounds` (3 scenes) | `done` | `67 ms` |
+| `tts` (6 Telugu lines, Piper + pitch/speed) | `done` | `8,330 ms` |
+| `timing` (`numpy` RMS mouth envelopes) | `done` | `4 ms` |
+| `compose` (Pillow 720×1280 24 fps → FFmpeg stdin) | `done` | `15,049 ms` |
+| `mux` (`loudnorm` + Telugu ASS + AAC) | `done` | `4,696 ms` |
+| `upload` (private Supabase Storage + signed URL) | `done` | `0 ms` |
+
+### Local Automated Verification (`31bdebc`)
+- `npm run typecheck`: **PASS**
+- `npm run lint`: **PASS**
+- `npm test`: **PASS** (`11` test files, **`39/39` tests**)
+- `npm run build`: **PASS** (`6/6` static pages, `/admin/poc` `109 kB`, `/api/admin/poc/run` `135 B`)
+- Client secret scan (`.next/static`): **PASS** (`0` matches)
+
+### Still Needed to Close Phase 2
+- Owner qualitative review of the rendered MP4 (voices, lip-sync, subtitles, animation).
+- Optional: green badge metrics (`mp4_bytes` and `cpu_seconds_est`) + `ffprobe` JSON from the run.
+- Optional: one custom-idea run using free-tier `GEMINI_API_KEY` or `GROQ_API_KEY`.
+- **STOPPED before Phase 3** waiting for owner approval.
