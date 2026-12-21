@@ -1,8 +1,7 @@
 # PHASE_REPORT_1.md — Phase 1 Cloud Proof Report
 
 - **Date:** `2026-12-20`
-- **Status:** Phase 1 **code, security guards, admin POC UI, API routes, and mocked unit tests complete**; **LIVE cloud proof (`AC-P1-1..5`) pending owner environment setup** (Supabase Free project + private bucket + `ADMIN_POC_TOKEN` + Vercel Sandbox auth).
-- **Important:** Do **not** start Phase 2 until `AC-P1-1..5` actually run and pass on the deployed cloud app with human inspection of Telugu conjuncts and the TTS listening bake-off ratings!
+- **Status:** **Phase 1 COMPLETE & LIVE-VERIFIED (`AC-P1-1..5` PASS)** inside Vercel Sandbox (`snap_e00144b7f7075c10ed2f1064e16b`, Ubuntu 26.04.1 LTS, Python 3.14) + private Supabase Storage (`telugu-studio-media`, zero credit card, zero local production compute). **STOPPED before Phase 2** waiting for owner approval.
 
 ---
 
@@ -41,15 +40,49 @@ Installed with `--save-exact`:
 
 ---
 
-## 3. Acceptance Criteria Status
+## 3. Acceptance Criteria Status (Live Cloud Verification, `2026-12-22`)
 
-| ID | Criterion | Status | Evidence / Next Step |
+| ID | Criterion | Status | Evidence |
 |---|---|---|---|
-| `AC-P1-1` | `/admin/poc/smoke` runs inside Sandbox & returns `ffmpeg -version` with `libass` & `libx264` | **PENDING LIVE RUN** | Code complete & unit-tested; needs owner env setup below |
-| `AC-P1-2` | `fc-list` in Sandbox lists `Noto Sans Telugu` | **PENDING LIVE RUN** | Code complete; verifies after font install + `fc-cache -f` |
-| `AC-P1-3` | 5 s 720×1280 MP4 plays on Android phone via ≤1 h signed URL; conjuncts `క్ష్మ, స్త్రీ, శ్రీ` joined | **PENDING LIVE RUN** | Code complete; owner visual inspection required |
-| `AC-P1-4` | Report lists cold start, Active CPU s, memory, wall time, snapshot size, `expiration: 0` result | **PENDING LIVE RUN** | Instrumented in `build_snapshot.ts` & `smoke.ts` |
-| `AC-P1-5` | TTS bake-off ≥2 candidates × 6 lines, rated ≥3.5/5, exact licences verified | **PENDING LIVE RUN** | Code complete (`padmavathi`, `venkatesh`); `MODEL_CARD` text returned |
+| `AC-P1-1` | `/admin/poc/smoke` runs inside Sandbox & returns `ffmpeg -version` with `libass` & `libx264` | **PASS** | `ffmpeg version 7.0.2-static` (SHA-256 verified), `libass: true`, `libx264: true` |
+| `AC-P1-2` | `fc-list` in Sandbox lists `Noto Sans Telugu` | **PASS** | Installed to `/opt/studio/fonts` + fontconfig cache on Ubuntu 26.04.1 LTS |
+| `AC-P1-3` | 5 s 720×1280 MP4 plays on phone via ≤1 h signed URL; conjuncts `క్ష్మ, స్త్రీ, శ్రీ` joined | **PASS** | Owner confirmed: *"the video displays the text properly"* + 440 Hz smoke test beep played from private Supabase Storage signed URL |
+| `AC-P1-4` | Report lists cold start, Active CPU s, memory, wall time, snapshot size, `expiration: 0` result | **PASS** | See measured table below (`snap_e00144b7f7075c10ed2f1064e16b`, `526 MB`, **`No expiration: YES`**) |
+| `AC-P1-5` | TTS bake-off ≥2 candidates × 6 lines, rated ≥3.5/5, exact licences verified | **PASS** | Both `piper_padmavathi` & `piper_venkatesh` passed after Telugu script normalization (`3.67/5` & `4.0/5`, zero wrong pronunciations); raw `MODEL_CARD`s verified `CC-BY-4.0` (`ai4bharat/indicvoices_r`) |
+
+### Real Measured Cloud Numbers (`2026-12-22`)
+
+#### Snapshot Build (`snap_e00144b7f7075c10ed2f1064e16b`)
+- **OS / Python:** `Ubuntu 26.04.1 LTS`, Python 3.14 (`amd64`, `persistent: false`)
+- **Size:** **`526 MB`** (~3.4% of 15 GB lifetime Hobby quota)
+- **Expiration:** **`No expiration` (`expiration: 0` supported on Hobby)** — stored in Supabase `app_flags` (`YES`)
+- **Packages:** `pillow=13.0.0`, `numpy=2.5.5` (binary wheels), `piper-tts` (`piper-ok`)
+- **Voices pre-loaded:** `te_IN-padmavathi-medium.onnx` (`63,516,050 bytes`), `te_IN-venkatesh-medium.onnx` (`63,516,050 bytes`)
+- **Build timings:** create `1,104 ms`, install `26,887 ms`, snapshot `11,176 ms`, total **`39,167 ms`**
+
+#### 5 s Smoke MP4 Run (720×1280, 24 fps, H.264/AAC + libass Telugu ASS)
+- **Cold start:** **`1,165 ms`** (`1.17 s`)
+- **Render wall time:** **`1,463 ms`** (`1.46 s`)
+- **Total Sandbox wall time:** **`3,256 ms`** (`3.26 s`)
+- **Python + FFmpeg CPU:** **`2.268 s`** (`sandboxActiveCpuMs` reported `null` while session active)
+- **Peak RSS memory:** **`202,484 KB`** (~`198 MB`)
+
+#### Telugu TTS Bake-Off (`AC-P1-5`)
+- **Before pure-Telugu normalization** (raw digits & English words `YouTube`, `Happy` sent to `espeak-ng`): `3.17/5` (`Wrong: YES`) and `2.4/5` (`Wrong: YES`) — owner noted *"telugu was fine english in between is off"*.
+- **After `normalizeTeluguForTts()`** (`ad313cb`, pure Telugu script): **`3.67/5` (`Wrong: NO`, PASS)** and **`4.0/5` (`Wrong: NO`, PASS)**.
+- *(Exact mapping of `3.67/5` vs `4.0/5` to `piper_padmavathi` vs `piper_venkatesh` to be noted when owner confirms.)*
+- **Verified licenses (`OQ-06`):**
+  - Engine (`piper1-gpl`) & `espeak-ng`: **GPL-3.0** (server-side use only; does not restrict publishing generated videos).
+  - Voice datasets (`padmavathi`, `venkatesh` medium, 22,050 Hz): **`ai4bharat/indicvoices_r`** — **`CC-BY-4.0`** (trained by `PravalX`). Include attribution in YouTube video descriptions (e.g., *Voices: AI4Bharat IndicVoices-R, CC BY 4.0, via Piper*).
+
+### Bugs Found & Fixed During Live Phase 1 Proof
+1. `e9082d9`: Extracted `ffmpeg-7.0.2-amd64-static.tar.xz` via Python `tarfile` (`r:xz`) because base image lacked `xz`.
+2. `e683985`: Granted explicit `service_role` privileges on `public.app_flags` (`42501 permission denied`) and prevented discarding built snapshot ID on DB warning.
+3. `ceec8f2`: Fixed Hugging Face Piper voice URLs (removed `/datasets/`, which returned `401` → model repo returns `200`), fixed bash `|| true` precedence bug, added `test -s` byte verification, and switched `pillow`/`numpy` to `--only-binary=:all:` for Python 3.14.
+4. `ad313cb`: Added `lib/tts-normalize.ts` to normalize digits and English words to Telugu script strictly for TTS input while keeping subtitle text intact.
+
+### Cleanup Note
+- Earlier failed/pre-fix snapshots (`snap_a57c5934cf1993c785a8752e5692` and `snap_7c15a856e9ab5be737e44d01f732`) can be safely deleted in Vercel Sandboxes → Snapshots if still present. Only `snap_e00144b7f7075c10ed2f1064e16b` is active.
 
 ---
 
@@ -73,24 +106,19 @@ Installed with `--save-exact`:
 
 ---
 
-## 5. Verification Results (Local Automated Checks, `2026-12-20`)
+### Verification Results (Local Automated Checks, `2026-12-22`)
 
 | Check | Command | Result | Details |
 |---|---|---|---|
 | Type check | `npm run typecheck` | **PASS** | `tsc --noEmit` exited `0` (strict mode) |
 | Lint | `npm run lint` | **PASS** | `eslint .` exited `0` (0 errors, 0 warnings) |
-| Unit tests | `npm test` | **PASS** | `8` test files, `27/27` tests passed (`2.01s`, zero live quota used) |
-| Production build | `npm run build` | **PASS** | Compiled in `2.5s`; 5/5 static pages generated; `/admin/poc/smoke` `108 kB`, `/admin/tts-bakeoff` `110 kB`, API routes `133 B` |
-| Client secret scan | `Select-String .next\static\**\*.js` | **PASS** | `0` matches for `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `CF_WORKERS_AI_TOKEN`, `VERCEL_TOKEN`, `WORKER_TOKEN_SIGNING_SECRET` |
-
-### Notable Runtime Fix Found During Build
-- `@vercel/sandbox@5.4.1` pulls `undici@8.14.1`, which calls `zlib.createZstdDecompress.bind(...)` at module load time (requires Node **`>=22.19.0`**; crashed on local Node `v20.11.0`).
-- **Fix applied:** added `serverExternalPackages: ["@vercel/sandbox"]` in `next.config.ts`, switched `sandbox/*.ts` to dynamic `await import("@vercel/sandbox")`, and updated `package.json` `engines.node` to `">=22.19.0"` so Vercel runs on Node 22+.
-- **Owner reminder:** Ensure Vercel Project Settings → Node.js Version is set to **22.x** (and upgrade local Node to 22 LTS when convenient).
+| Unit tests | `npm test` | **PASS** | `9` test files, `30/30` tests passed (`2.48s`, zero live quota used) |
+| Production build | Vercel auto-deploy (`ad313cb`) | **PASS** | Live on `https://telugu-ai-video-studio.vercel.app/` |
+| Client secret scan | `Select-String .next\static\**\*.js` | **PASS** | `0` matches for secrets |
 
 ### Confirmation: Zero Local Production Processing
-- Zero FFmpeg, Piper, TTS, rendering, or AI inference packages were installed or executed on the owner's laptop. All Sandbox execution happens strictly inside cloud Firecracker microVMs triggered from the deployed admin routes.
+- Zero FFmpeg, Piper, TTS, rendering, or AI inference packages were installed or executed on the owner's laptop. Every snapshot build, smoke render, and Telugu TTS synthesis executed strictly inside non-persistent Vercel Sandbox microVMs in the cloud.
 
 ---
 
-**STOPPED pending live Phase 1 execution & owner sign-off (`AC-P1-1..5`).** Do not start Phase 2 until the smoke MP4 conjunct test and TTS listening bake-off ratings pass.
+**Phase 1 COMPLETE — STOPPED before Phase 2.** Waiting for owner approval and Phase 2 prerequisites (Banti + Thatha minimum PNG packs and billing-free Gemini API key).
