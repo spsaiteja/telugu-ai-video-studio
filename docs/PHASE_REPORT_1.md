@@ -46,9 +46,9 @@ Installed with `--save-exact`:
 |---|---|---|---|
 | `AC-P1-1` | `/admin/poc/smoke` runs inside Sandbox & returns `ffmpeg -version` with `libass` & `libx264` | **PASS** | `ffmpeg version 7.0.2-static` (SHA-256 verified), `libass: true`, `libx264: true` |
 | `AC-P1-2` | `fc-list` in Sandbox lists `Noto Sans Telugu` | **PASS** | Installed to `/opt/studio/fonts` + fontconfig cache on Ubuntu 26.04.1 LTS |
-| `AC-P1-3` | 5 s 720×1280 MP4 plays on phone via ≤1 h signed URL; conjuncts `క్ష్మ, స్త్రీ, శ్రీ` joined | **PASS** | Owner confirmed: *"the video displays the text properly"* + 440 Hz smoke test beep played from private Supabase Storage signed URL |
+| `AC-P1-3` | 5 s 720×1280 MP4 plays on phone via ≤1 h signed URL; conjuncts `క్ష్మ, స్త్రీ, శ్రీ` joined | **PASS** | Visual screenshot confirmed by owner (`2026-12-22`): `తెలుగు పరీక్ష: క్ష్మ, స్త్రీ, శ్రీ` rendered razor-sharp & joined via `libass` + `HarfBuzz`; 440 Hz smoke test beep played from private Supabase Storage signed URL |
 | `AC-P1-4` | Report lists cold start, Active CPU s, memory, wall time, snapshot size, `expiration: 0` result | **PASS** | See measured table below (`snap_e00144b7f7075c10ed2f1064e16b`, `526 MB`, **`No expiration: YES`**) |
-| `AC-P1-5` | TTS bake-off ≥2 candidates × 6 lines, rated ≥3.5/5, exact licences verified | **PASS** | Both `piper_padmavathi` & `piper_venkatesh` passed after Telugu script normalization (`3.67/5` & `4.0/5`, zero wrong pronunciations); raw `MODEL_CARD`s verified `CC-BY-4.0` (`ai4bharat/indicvoices_r`) |
+| `AC-P1-5` | TTS bake-off ≥2 candidates × 6 lines, rated ≥3.5/5, exact licences verified | **PASS** | After pure-Telugu normalization: `piper_padmavathi` **`3.67/5`**, `piper_venkatesh` **`4.0/5`** (both zero wrong pronunciations); raw `MODEL_CARD`s verified `CC-BY-4.0` (`ai4bharat/indicvoices_r`) |
 
 ### Real Measured Cloud Numbers (`2026-12-22`)
 
@@ -69,8 +69,9 @@ Installed with `--save-exact`:
 
 #### Telugu TTS Bake-Off (`AC-P1-5`)
 - **Before pure-Telugu normalization** (raw digits & English words `YouTube`, `Happy` sent to `espeak-ng`): `3.17/5` (`Wrong: YES`) and `2.4/5` (`Wrong: YES`) — owner noted *"telugu was fine english in between is off"*.
-- **After `normalizeTeluguForTts()`** (`ad313cb`, pure Telugu script): **`3.67/5` (`Wrong: NO`, PASS)** and **`4.0/5` (`Wrong: NO`, PASS)**.
-- *(Exact mapping of `3.67/5` vs `4.0/5` to `piper_padmavathi` vs `piper_venkatesh` to be noted when owner confirms.)*
+- **After `normalizeTeluguForTts()`** (`ad313cb`, pure Telugu script):
+  - **`piper_padmavathi`:** **`3.67/5`** (`Wrong: NO`, **PASS**)
+  - **`piper_venkatesh`:** **`4.0/5`** (`Wrong: NO`, **PASS**)
 - **Verified licenses (`OQ-06`):**
   - Engine (`piper1-gpl`) & `espeak-ng`: **GPL-3.0** (server-side use only; does not restrict publishing generated videos).
   - Voice datasets (`padmavathi`, `venkatesh` medium, 22,050 Hz): **`ai4bharat/indicvoices_r`** — **`CC-BY-4.0`** (trained by `PravalX`). Include attribution in YouTube video descriptions (e.g., *Voices: AI4Bharat IndicVoices-R, CC BY 4.0, via Piper*).
