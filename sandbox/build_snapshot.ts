@@ -97,24 +97,28 @@ export async function buildPhase1Snapshot(
       throw new Error(`Font install failed: ${await fontRes.stderr()}`);
     }
 
-    // 4. Install Python libs + Piper TTS (server-side only inside Sandbox)
+    // 4. Install Python binary wheels (Python 3.14 compatible) + Piper TTS (server-side only inside Sandbox)
     const pyCoreRes = await sandbox.runCommand("bash", [
       "-lc",
-      "set -euo pipefail && python3 -m pip install --no-cache-dir -q pillow==11.1.0 numpy==2.2.3",
+      "python3 -m pip install --no-cache-dir --only-binary=:all: -q pillow numpy && python3 -c \"import PIL, numpy; print('pillow=' + PIL.__version__, 'numpy=' + numpy.__version__)\"",
     ]);
-    if (pyCoreRes.exitCode !== 0) {
+    if (pyCoreRes.exitCode === 0) {
+      notes.push(`Python deps: ${(await pyCoreRes.stdout()).trim()}`);
+    } else {
       notes.push(`Core Python deps warning: ${(await pyCoreRes.stderr()).slice(0, 300)}`);
     }
 
     const piperRes = await sandbox.runCommand("bash", [
       "-lc",
-      "python3 -m pip install --no-cache-dir -q piper-tts",
+      "python3 -m pip install --no-cache-dir -q piper-tts && python3 -c \"import piper; print('piper-ok')\"",
     ]);
-    if (piperRes.exitCode !== 0) {
+    if (piperRes.exitCode === 0) {
+      notes.push(`piper-tts: ${(await piperRes.stdout()).trim()}`);
+    } else {
       notes.push(`piper-tts install warning: ${(await piperRes.stderr()).slice(0, 400)}`);
     }
 
-    // 5. Pre-download approved free-tier Piper te_IN voices + MODEL_CARDs
+    // 5. Pre-download approved free-tier Piper te_IN voices + MODEL_CARDs (verify non-empty files!)
     const downloadedVoices: string[] = [];
     for (const candidate of TTS_BAKEOFF_CANDIDATES) {
       if (candidate.engine !== "piper" || !candidate.modelUrl || !candidate.configUrl) {
@@ -129,14 +133,19 @@ export async function buildPhase1Snapshot(
         "set -euo pipefail",
         `curl -fsSL "${candidate.modelUrl}" -o "${modelOut}"`,
         `curl -fsSL "${candidate.configUrl}" -o "${configOut}"`,
-        rawCardUrl ? `curl -fsSL "${rawCardUrl}" -o "${cardOut}" || true` : "true",
+        `test -s "${modelOut}"`,
+        `test -s "${configOut}"`,
+        rawCardUrl ? `(curl -fsSL "${rawCardUrl}" -o "${cardOut}" || true)` : "true",
+        `stat -c '%s' "${modelOut}"`,
       ].join(" && ");
 
       const dlRes = await sandbox.runCommand("bash", ["-lc", dlCmd]);
       if (dlRes.exitCode === 0) {
+        const sizeBytes = (await dlRes.stdout()).trim();
         downloadedVoices.push(candidate.id);
+        notes.push(`Voice ${candidate.id}: ${sizeBytes} bytes`);
       } else {
-        notes.push(`Voice download failed for ${candidate.id}: ${(await dlRes.stderr()).slice(0, 200)}`);
+        notes.push(`Voice download failed for ${candidate.id}: ${(await dlRes.stderr()).slice(0, 300)}`);
       }
     }
 

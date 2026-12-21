@@ -82,13 +82,13 @@ export const TTS_BAKEOFF_CANDIDATES: readonly TtsCandidateSpec[] = [
     phonemizerLicense: "GPL-3.0-or-later (espeak-ng, server-side only)",
     modelLicenseNote: "Verify raw MODEL_CARD (rhasspy/piper-voices; source dataset likely CC BY 4.0)",
     modelUrl:
-      "https://huggingface.co/datasets/rhasspy/piper-voices/resolve/main/te/te_IN/padmavathi/medium/te_IN-padmavathi-medium.onnx",
+      "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/padmavathi/medium/te_IN-padmavathi-medium.onnx",
     configUrl:
-      "https://huggingface.co/datasets/rhasspy/piper-voices/resolve/main/te/te_IN/padmavathi/medium/te_IN-padmavathi-medium.onnx.json",
+      "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/padmavathi/medium/te_IN-padmavathi-medium.onnx.json",
     modelFilename: "te_IN-padmavathi-medium.onnx",
     configFilename: "te_IN-padmavathi-medium.onnx.json",
     modelCardUrl:
-      "https://huggingface.co/datasets/rhasspy/piper-voices/blob/main/te/te_IN/padmavathi/medium/MODEL_CARD",
+      "https://huggingface.co/rhasspy/piper-voices/blob/main/te/te_IN/padmavathi/medium/MODEL_CARD",
     notes: "Fast CPU inference inside Vercel Sandbox; ~60 MB voice file.",
   },
   {
@@ -101,13 +101,13 @@ export const TTS_BAKEOFF_CANDIDATES: readonly TtsCandidateSpec[] = [
     phonemizerLicense: "GPL-3.0-or-later (espeak-ng, server-side only)",
     modelLicenseNote: "Verify raw MODEL_CARD (rhasspy/piper-voices; source dataset likely CC BY 4.0)",
     modelUrl:
-      "https://huggingface.co/datasets/rhasspy/piper-voices/resolve/main/te/te_IN/venkatesh/medium/te_IN-venkatesh-medium.onnx",
+      "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/venkatesh/medium/te_IN-venkatesh-medium.onnx",
     configUrl:
-      "https://huggingface.co/datasets/rhasspy/piper-voices/resolve/main/te/te_IN/venkatesh/medium/te_IN-venkatesh-medium.onnx.json",
+      "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/venkatesh/medium/te_IN-venkatesh-medium.onnx.json",
     modelFilename: "te_IN-venkatesh-medium.onnx",
     configFilename: "te_IN-venkatesh-medium.onnx.json",
     modelCardUrl:
-      "https://huggingface.co/datasets/rhasspy/piper-voices/blob/main/te/te_IN/venkatesh/medium/MODEL_CARD",
+      "https://huggingface.co/rhasspy/piper-voices/blob/main/te/te_IN/venkatesh/medium/MODEL_CARD",
     notes: "Male Telugu voice option for Thatha/Banti pitch variants.",
   },
 ] as const;
