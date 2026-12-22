@@ -97,6 +97,9 @@ DIGIT_WORDS_TE = {
 def normalize_for_tts(text: str) -> str:
     """Safety-net normalizer mirroring lib/tts-normalize.ts."""
     out = text.strip()
+    # Strip literal laughter syllables so TTS never reads "హాహాహా" aloud
+    out = re.sub(r"(?:హా|హి|హో|హె){2,}[!?.…\s]*", " ", out)
+    out = re.sub(r"\b(?:ha(?:ha)+|he(?:he)+|lol)\b[!?.…\s]*", " ", out, flags=re.I)
     out = re.sub(
         r"\b[A-Za-z]+\b",
         lambda m: ENGLISH_TO_TELUGU.get(m.group(0).lower(), m.group(0)),

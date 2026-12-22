@@ -124,6 +124,10 @@ function convertIntegerToTelugu(numStr: string): string {
 export function normalizeTeluguForTts(input: string): string {
   let text = input.trim();
 
+  // Strip literal laughter / giggle syllables so TTS never spells out "హాహాహా" aloud
+  text = text.replace(/(?:హా|హి|హో|హె){2,}[!?.…\s]*/g, " ");
+  text = text.replace(/\b(?:ha(?:ha)+|he(?:he)+|lol)\b[!?.…\s]*/gi, " ");
+
   // Convert common English words to phonetic Telugu script
   text = text.replace(/\b[A-Za-z]+\b/g, (word) => {
     const mapped = ENGLISH_TO_TELUGU_PHONETIC[word.toLowerCase()];

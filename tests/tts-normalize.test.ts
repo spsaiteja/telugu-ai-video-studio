@@ -21,4 +21,11 @@ describe("normalizeTeluguForTts", () => {
     const line = "నమస్కారం బంటి! ఎలా ఉన్నావు?";
     expect(normalizeTeluguForTts(line)).toBe(line);
   });
+
+  it("strips literal laughter words so TTS never reads haha aloud", () => {
+    expect(
+      normalizeTeluguForTts("హాహాహా! తాత, ఒకసారి అద్దంలో చూడు!"),
+    ).toBe("తాత, ఒకసారి అద్దంలో చూడు!");
+    expect(normalizeTeluguForTts("హిహిహి చాలా బాగుంది hahaha")).toBe("చాలా బాగుంది");
+  });
 });
