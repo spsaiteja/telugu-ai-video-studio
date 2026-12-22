@@ -156,11 +156,14 @@ export async function runIndicParlerTest(
       { path: "/tmp/parler_run.py", content: Buffer.from(PARLER_PY, "utf8") },
     ]);
 
-    const runRes = await sandbox.runCommand("/tmp/parler_venv/bin/python", ["/tmp/parler_run.py"]);
+    const runRes = await sandbox.runCommand("/tmp/parler_venv/bin/python", [
+      "-W",
+      "ignore::SyntaxWarning",
+      "/tmp/parler_run.py",
+    ]);
     if (runRes.exitCode !== 0) {
-      throw new Error(
-        `Indic Parler-TTS generation failed: ${(await runRes.stderr()).slice(0, 800)}`,
-      );
+      const errOut = await runRes.stderr();
+      throw new Error(`Indic Parler-TTS generation failed: ${errOut.slice(-1200)}`);
     }
 
     const stdout = (await runRes.stdout()).trim();
