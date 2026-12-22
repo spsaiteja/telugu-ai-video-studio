@@ -135,10 +135,13 @@ export async function runIndicParlerTest(
         "curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1",
         'export PATH="$HOME/.local/bin:$PATH"',
         "uv venv -p 3.12 /tmp/parler_venv >/dev/null 2>&1",
+        // Force pure-CPU torch & torchaudio in a single resolve so parler-tts/dac cannot pull CUDA wheels (libcudart.so.13)
         "uv pip install --python /tmp/parler_venv/bin/python --no-cache -q " +
-          "torch --index-url https://download.pytorch.org/whl/cpu",
-        "uv pip install --python /tmp/parler_venv/bin/python --no-cache -q " +
+          "--index-strategy unsafe-best-match " +
+          "--extra-index-url https://download.pytorch.org/whl/cpu " +
+          "'torch==2.5.1+cpu' 'torchaudio==2.5.1+cpu' " +
           "soundfile 'transformers==4.46.1' git+https://github.com/huggingface/parler-tts.git",
+        "/tmp/parler_venv/bin/python -c \"import torch; print('torch=' + torch.__version__, 'cuda=' + str(torch.cuda.is_available()))\"",
       ].join(" && "),
     ]);
     if (installRes.exitCode !== 0) {
