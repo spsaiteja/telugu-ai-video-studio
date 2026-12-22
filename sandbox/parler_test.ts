@@ -126,12 +126,19 @@ export async function runIndicParlerTest(
 
   try {
     const tInstall = Date.now();
+    // Use uv + Python 3.12 venv so torch/transformers/tokenizers/parler-tts install
+    // instant prebuilt binary wheels (avoids compiling Rust tokenizers on Python 3.14).
     const installRes = await sandbox.runCommand("bash", [
       "-lc",
       [
         "set -euo pipefail",
-        "python3 -m pip install --no-cache-dir -q torch --index-url https://download.pytorch.org/whl/cpu",
-        "python3 -m pip install --no-cache-dir -q soundfile 'transformers>=4.46,<4.50' git+https://github.com/huggingface/parler-tts.git",
+        "curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1",
+        'export PATH="$HOME/.local/bin:$PATH"',
+        "uv venv -p 3.12 /tmp/parler_venv >/dev/null 2>&1",
+        "uv pip install --python /tmp/parler_venv/bin/python --no-cache -q " +
+          "torch --index-url https://download.pytorch.org/whl/cpu",
+        "uv pip install --python /tmp/parler_venv/bin/python --no-cache -q " +
+          "soundfile 'transformers==4.46.1' git+https://github.com/huggingface/parler-tts.git",
       ].join(" && "),
     ]);
     if (installRes.exitCode !== 0) {
@@ -146,7 +153,7 @@ export async function runIndicParlerTest(
       { path: "/tmp/parler_run.py", content: Buffer.from(PARLER_PY, "utf8") },
     ]);
 
-    const runRes = await sandbox.runCommand("python3", ["/tmp/parler_run.py"]);
+    const runRes = await sandbox.runCommand("/tmp/parler_venv/bin/python", ["/tmp/parler_run.py"]);
     if (runRes.exitCode !== 0) {
       throw new Error(
         `Indic Parler-TTS generation failed: ${(await runRes.stderr()).slice(0, 800)}`,
