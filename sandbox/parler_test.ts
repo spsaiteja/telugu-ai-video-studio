@@ -140,7 +140,7 @@ export async function runIndicParlerTest(
           "--index-strategy unsafe-best-match " +
           "--extra-index-url https://download.pytorch.org/whl/cpu " +
           "'torch==2.5.1+cpu' 'torchaudio==2.5.1+cpu' " +
-          "soundfile 'transformers==4.46.1' git+https://github.com/huggingface/parler-tts.git",
+          "soundfile 'transformers==4.46.1' 'sentencepiece==0.2.0' git+https://github.com/huggingface/parler-tts.git",
         "/tmp/parler_venv/bin/python -c \"import torch; print('torch=' + torch.__version__, 'cuda=' + str(torch.cuda.is_available()))\"",
       ].join(" && "),
     ]);
