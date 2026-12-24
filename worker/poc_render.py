@@ -461,12 +461,44 @@ def ease_out_cubic(p: float) -> float:
     return 1.0 - pow(1.0 - max(0.0, min(1.0, p)), 3)
 
 
+def load_character_sprite(
+    packs_dir: Path | None,
+    slug: str,
+    emotion: str,
+    mouth_open: bool,
+    target_h: int,
+) -> Image.Image:
+    """Loads approved transparent PNG from packs_dir when available, else falls back to placeholder."""
+    mouth = "open" if mouth_open else "closed"
+    if packs_dir:
+        candidates = [
+            packs_dir / slug / f"{emotion}_{mouth}.png",
+            packs_dir / slug / f"neutral_{mouth}.png",
+            packs_dir / slug / "neutral_closed.png",
+        ]
+        for path in candidates:
+            if path.is_file():
+                try:
+                    raw = Image.open(path).convert("RGBA")
+                    scale = target_h / max(1, raw.height)
+                    return raw.resize(
+                        (max(1, int(round(raw.width * scale))), target_h),
+                        Image.Resampling.LANCZOS,
+                    )
+                except Exception:
+                    pass
+    base = draw_character(slug, emotion, mouth_open, glasses_on_head=True)
+    scale = target_h / base.height
+    return base.resize((int(base.width * scale), target_h), Image.Resampling.LANCZOS)
+
+
 def compose_scene_frame(
     bg_scaled: Image.Image,
     scene: dict[str, Any],
     scene_t_ms: int,
     char_cache: dict[tuple[str, str, bool], Image.Image],
     dim_cache: dict[tuple[str, str, bool], Image.Image],
+    packs_dir: Path | None = None,
 ) -> Image.Image:
     dur = max(1, scene["duration_ms"])
     progress = max(0.0, min(1.0, scene_t_ms / dur))
@@ -540,9 +572,7 @@ def compose_scene_frame(
 
         key = (char_slug, emotion, mouth_open)
         if key not in char_cache:
-            base = draw_character(char_slug, emotion, mouth_open, glasses_on_head=True)
-            scale = target_h / base.height
-            resized = base.resize((int(base.width * scale), target_h), Image.Resampling.LANCZOS)
+            resized = load_character_sprite(packs_dir, char_slug, emotion, mouth_open, target_h)
             char_cache[key] = resized
             dim_cache[key] = dim_rgba(resized, 0.90)
 
@@ -565,9 +595,14 @@ def compose_scene_frame(
 
 def main() -> None:
     if len(sys.argv) < 2:
-        raise SystemExit("Usage: poc_render.py <script.json>")
+        raise SystemExit("Usage: poc_render.py <script.json> [--packs-dir <dir>]")
 
     script_path = Path(sys.argv[1])
+    packs_dir: Path | None = None
+    if "--packs-dir" in sys.argv:
+        idx = sys.argv.index("--packs-dir")
+        if idx + 1 < len(sys.argv):
+            packs_dir = Path(sys.argv[idx + 1])
     script = json.loads(script_path.read_text(encoding="utf-8"))
     work = Path("/tmp/poc_work")
     work.mkdir(parents=True, exist_ok=True)
@@ -670,13 +705,13 @@ def main() -> None:
                 break
         sc = timeline_scenes[scene_i]
         local_t = max(0, t_ms - sc["start_ms"])
-        img = compose_scene_frame(bgs[sc["idx"]], sc, local_t, char_cache, dim_cache)
+        img = compose_scene_frame(bgs[sc["idx"]], sc, local_t, char_cache, dim_cache, packs_dir)
 
         # 300 ms crossfade with previous scene at scene boundary
         if scene_i > 0 and local_t < TRANSITION_MS:
             prev_sc = timeline_scenes[scene_i - 1]
             prev_img = compose_scene_frame(
-                bgs[prev_sc["idx"]], prev_sc, prev_sc["duration_ms"], char_cache, dim_cache
+                bgs[prev_sc["idx"]], prev_sc, prev_sc["duration_ms"], char_cache, dim_cache, packs_dir
             )
             alpha = local_t / TRANSITION_MS
             img = Image.blend(prev_img, img, alpha)

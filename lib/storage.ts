@@ -13,10 +13,17 @@ export interface UploadObjectInput {
   upsert?: boolean;
 }
 
+export interface SignedUploadTarget {
+  signedUrl: string;
+  token: string;
+  path: string;
+}
+
 export interface StorageBackendAdapter {
   readonly name: StorageBackend;
   uploadPrivate(input: UploadObjectInput): Promise<{ key: string; bytes: number }>;
   createSignedGetUrl(key: string, expiresInSeconds?: number): Promise<string>;
+  createSignedUploadUrl(key: string): Promise<SignedUploadTarget>;
 }
 
 export interface StorageClientFactoryOptions {
@@ -97,6 +104,24 @@ export class SupabaseStorageAdapter implements StorageBackendAdapter {
     }
 
     return data.signedUrl;
+  }
+
+  async createSignedUploadUrl(key: string): Promise<SignedUploadTarget> {
+    const { data, error } = await this.client.storage
+      .from(this.bucket)
+      .createSignedUploadUrl(key, { upsert: true });
+
+    if (error || !data?.signedUrl) {
+      throw new Error(
+        `Supabase Storage signed upload URL failed: ${error?.message ?? "no URL returned"}`,
+      );
+    }
+
+    return {
+      signedUrl: data.signedUrl,
+      token: data.token,
+      path: data.path,
+    };
   }
 }
 

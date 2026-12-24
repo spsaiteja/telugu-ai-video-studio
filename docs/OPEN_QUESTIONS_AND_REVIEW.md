@@ -41,3 +41,15 @@ The original $0/month goal is not a guarantee. Free tiers have quotas, inactivit
 - Approve Phase 0 resource creation and account connections.
 - Approve any use of real provider quota for controlled tests.
 - Approve any change involving billing, paid plans, commercial use or a new provider.
+
+## E. Phase 7 Agent A ↔ Agent B Integration Log (`2026-12-25`)
+
+| Item | Status | Notes / Owner Action |
+|---|---|---|
+| OQ-01, OQ-02, OQ-03, OQ-09, OQ-10, NEW-01, NEW-02, NEW-03 | **Resolved** | Logged in `docs/DECISIONS.md` and enforced in `supabase/migrations/0002_phase3_core.sql` + `0003_worker_finish_job.sql`. |
+| `worker_finish_job` & `worker_fail_job` RPCs + `anon` EXECUTE grants | **Done (Agent A)** | Added in `supabase/migrations/0003_worker_finish_job.sql`. Owner must run `0002_phase3_core.sql` then `0003_worker_finish_job.sql` in Supabase SQL Editor. |
+| `GET /api/jobs` contract for Library UI | **Done (Agent A)** | Each job item now includes `title_te: string \| null` (from `stories.script.title_te` or `idea`) and `keep: boolean` (from output `media_assets.keep`). |
+| `POST /api/jobs` & `POST /api/jobs/[id]/resume` detached dispatch | **Done (Agent A)** | Runs `generateGuardedScript()` server-side via `guardedCall()`, creates single-file signed PUT URL + signed GET URLs for approved character PNGs, launches non-persistent Sandbox worker with `worker_token` only. |
+| `worker/poc_render.py --packs-dir` | **Done (Agent A)** | Loads approved transparent PNGs from `/tmp/char_packs/{slug}/{expression}_{mouth}.png`, falling back cleanly to `neutral_{mouth}.png` or built-in placeholder sprites. |
+| Final default TTS voice & monetised host decision | **Owner decision open** | Confirm default voice (`piper` v2 vs `indic-parler-tts` w/ measured CPU budget) and compliant host/worker before monetised YouTube publishing (`docs/DECISIONS.md`). |
+| `next@15.5.31` bundled `postcss <=8.5.22` advisory | **Open (before public launch)** | Requires major `next@16.5.3` + Node 22 LTS upgrade. |
