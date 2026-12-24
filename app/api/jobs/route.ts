@@ -10,6 +10,8 @@ import {
   reconcileStaleJob,
 } from "@/lib/job-machine";
 import type { JobStatus } from "@/lib/job-states";
+import { checkIdeaSafety, sanitizeStoryIdea } from "@/lib/safety";
+import { logSafe } from "@/lib/safe-log";
 import { requireAuthenticatedUser } from "@/lib/supabase-auth";
 import { issueWorkerToken } from "@/lib/worker-token";
 
@@ -90,6 +92,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Malformed JSON body." }, { status: 400 });
   }
 
+  // Content safety & prompt-injection neutralization (AC-HARD-6, AC-HARD-7)
+  const safety = checkIdeaSafety(parsedBody.idea);
+  if (!safety.safe) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "CONTENT_UNSAFE",
+        message: { te: safety.messageTe, en: safety.messageEn },
+      },
+      { status: 400 },
+    );
+  }
+  const cleanIdea = sanitizeStoryIdea(parsedBody.idea);
+
   const { user, dailyJobCap, serviceClient } = auth.ctx;
 
   // Gather kill switch, caps, storage & monthly Sandbox CPU budget
@@ -146,7 +162,7 @@ export async function POST(request: Request) {
   // Insert story + queued job + 8 ordered stage rows + hashed least-privilege worker token (OQ-03)
   const { data: story, error: storyErr } = await serviceClient
     .from("stories")
-    .insert({ user_id: user.id, idea: parsedBody.idea, language: parsedBody.language })
+    .insert({ user_id: user.id, idea: cleanIdea, language: parsedBody.language })
     .select("id")
     .single();
 
@@ -188,7 +204,9 @@ export async function POST(request: Request) {
     expires_at: workerToken.expiresAt,
   });
 
-  // Never return workerToken plaintext to client! Only handed to Sandbox launcher in Phase 5.
+  logSafe("info", "job_created", { jobId: job.id, sceneCount: parsedBody.sceneCount });
+
+  // Never return workerToken plaintext to client! Only handed to Sandbox launcher.
   return NextResponse.json(
     { ok: true, jobId: job.id, status: job.status, created_at: job.created_at },
     { status: 201 },
