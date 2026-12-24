@@ -33,3 +33,6 @@ tmp/
 *.mp4
 *.wav
 *.ass
+
+# Local agent-to-agent MCP coordination state (dev only)
+.agent-sync/
