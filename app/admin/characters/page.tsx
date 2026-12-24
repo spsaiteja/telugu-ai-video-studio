@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ALLOWED_VOICE_IDS } from "@/lib/character-pack";
+import { getAccessToken } from "@/lib/supabase-browser";
 
 interface CharacterAssetItem {
   id: string;
@@ -48,17 +49,32 @@ const SLOTS: Array<{ expression: string; mouth: string; required: boolean }> = [
 
 export default function AdminCharactersPage() {
   const [jwt, setJwt] = useState("");
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [characters, setCharacters] = useState<CharacterRecord[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewUrlById, setPreviewUrlById] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let mounted = true;
+    getAccessToken().then((token) => {
+      if (mounted) setSessionToken(token);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  function authToken() {
+    return sessionToken ?? jwt.trim();
+  }
 
   async function loadCharacters() {
     setBusy("load");
     setErrorMsg(null);
     try {
       const res = await fetch("/api/admin/characters", {
-        headers: { Authorization: `Bearer ${jwt.trim()}` },
+        headers: { Authorization: `Bearer ${authToken()}` },
       });
       const data = (await res.json()) as { ok: boolean; characters?: CharacterRecord[]; error?: string };
       if (!res.ok || !data.ok) {
@@ -85,7 +101,7 @@ export default function AdminCharactersPage() {
 
       const res = await fetch("/api/admin/characters/assets", {
         method: "POST",
-        headers: { Authorization: `Bearer ${jwt.trim()}` },
+        headers: { Authorization: `Bearer ${authToken()}` },
         body: form,
       });
       const data = (await res.json()) as { ok: boolean; error?: string };
@@ -182,7 +198,9 @@ export default function AdminCharactersPage() {
         style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
       >
         <label className="block space-y-1 text-base font-semibold">
-          <span>Admin Supabase Session JWT (memory only — login UI arrives in Phase 5)</span>
+          <span>
+            Admin Supabase Session JWT (auto-loaded from session — paste fallback below)
+          </span>
           <input
             type="password"
             value={jwt}
@@ -194,7 +212,7 @@ export default function AdminCharactersPage() {
         </label>
         <button
           type="button"
-          disabled={!jwt.trim() || busy !== null}
+          disabled={!authToken() || busy !== null}
           onClick={() => void loadCharacters()}
           className="min-h-12 rounded-xl px-5 text-base font-bold text-white disabled:opacity-50"
           style={{ backgroundColor: "var(--primary)" }}
