@@ -12,7 +12,12 @@ const notoSansTelugu = Noto_Sans_Telugu({
 export const metadata: Metadata = {
   title: "తెలుగు AI వీడియో స్టూడియో | Telugu AI Video Studio",
   description:
-    "Private cloud-only Telugu motion-comic video studio (Phase 0 foundation).",
+    "Private cloud-only Telugu motion-comic video studio.",
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/icons/icon.svg",
+    apple: "/icons/icon.svg",
+  },
 };
 
 export const viewport: Viewport = {

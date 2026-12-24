@@ -71,3 +71,36 @@ export async function GET(
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
 }
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.ok) {
+    return NextResponse.json({ ok: false, error: auth.error, code: auth.code }, { status: auth.status });
+  }
+
+  const { id } = await context.params;
+  const { user, role, serviceClient } = auth.ctx;
+
+  const { data: job } = await serviceClient
+    .from("generation_jobs")
+    .select("id, user_id")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (!job) {
+    return NextResponse.json({ ok: false, error: "Job not found." }, { status: 404 });
+  }
+  if (job.user_id !== user.id && role !== "admin") {
+    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+  }
+
+  const { error } = await serviceClient.from("generation_jobs").delete().eq("id", id);
+  if (error) {
+    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true, deleted: id }, { status: 200 });
+}

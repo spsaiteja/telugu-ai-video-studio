@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getMessages, type Locale } from "@/lib/i18n";
 
@@ -171,6 +172,23 @@ export function StudioFoundation({ initialHealth }: StudioFoundationProps) {
             <dd className="font-semibold">{t.statusCronOff}</dd>
           </div>
         </dl>
+      </section>
+
+      <section className="grid grid-cols-2 gap-3">
+        <Link
+          href="/new"
+          className="flex min-h-12 items-center justify-center rounded-xl px-4 text-base font-bold text-white"
+          style={{ backgroundColor: "var(--primary)" }}
+        >
+          {t.navNew}
+        </Link>
+        <Link
+          href="/login"
+          className="flex min-h-12 items-center justify-center rounded-xl border px-4 text-base font-semibold"
+          style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+        >
+          {t.loginTitle.split(" ")[0]}
+        </Link>
       </section>
 
       <section className="space-y-3">
