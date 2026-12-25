@@ -1,13 +1,14 @@
 import { z } from "zod";
 
 export const ALLOWED_CHARACTERS = ["banti", "chitti", "thatha", "ammamma"] as const;
-export type CharacterSlug = (typeof ALLOWED_CHARACTERS)[number];
+export const CHARACTER_SLUG_REGEX = /^[a-z0-9][a-z0-9_-]{1,39}$/;
+export type CharacterSlug = string;
 
 export const ALLOWED_EMOTIONS = ["neutral", "happy", "angry", "surprised"] as const;
 export type Emotion = (typeof ALLOWED_EMOTIONS)[number];
 
 export const ScriptLineSchema = z.object({
-  character: z.enum(ALLOWED_CHARACTERS),
+  character: z.string().trim().regex(CHARACTER_SLUG_REGEX, "Invalid character slug."),
   text_te: z.string().trim().min(1).max(90),
   emotion: z.enum(ALLOWED_EMOTIONS),
 });

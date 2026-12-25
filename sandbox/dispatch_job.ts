@@ -20,6 +20,12 @@ export interface CharacterPackDownload {
   signedUrl: string;
 }
 
+export interface CharacterVoiceOverride {
+  voice_id: string;
+  pitch_factor: number;
+  speed_factor: number;
+}
+
 export interface DispatchJobInput {
   jobId: string;
   script: VideoScript;
@@ -31,6 +37,7 @@ export interface DispatchJobInput {
   userId: string;
   degradedBackgrounds: boolean;
   characterPackUrls?: CharacterPackDownload[];
+  voiceProfiles?: Record<string, CharacterVoiceOverride>;
 }
 
 const JOB_WRAPPER_PY = `
@@ -95,10 +102,17 @@ try:
         except Exception:
             pass
 
+    vp_path = Path("/tmp/voice_profiles.json")
+    vp_path.write_text(json.dumps(cfg.get("voice_profiles", {})), encoding="utf-8")
+
     current_stage = "compose"
     rpc("worker_update_stage", {"p_token_hash": token_hash, "p_stage": "backgrounds", "p_status": "running"})
     proc = subprocess.run(
-        ["python3", "/tmp/poc_render.py", "/tmp/job_script.json", "--packs-dir", str(packs_dir)],
+        [
+            "python3", "/tmp/poc_render.py", "/tmp/job_script.json",
+            "--packs-dir", str(packs_dir),
+            "--voice-profiles", str(vp_path),
+        ],
         capture_output=True,
         text=True,
     )
@@ -245,6 +259,7 @@ export async function dispatchDetachedJobWorker(
     upload_signed_url: input.uploadSignedUrl,
     storage_key: input.storageKey,
     character_pack_urls: input.characterPackUrls ?? [],
+    voice_profiles: input.voiceProfiles ?? {},
     msg_killswitch_te: ksMsg.te,
     msg_killswitch_en: ksMsg.en,
     msg_failed_te: failMsg.te,

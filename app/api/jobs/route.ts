@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { canUserUseCharacterInJob, clampVoiceSpeed, semitonesToPitchFactor } from "@/lib/character-pack";
 import { getErrorMessage } from "@/lib/errors";
 import { QuotaExhaustedError } from "@/lib/gemini-script";
 import {
@@ -186,7 +187,7 @@ export async function POST(request: Request) {
       .maybeSingle(),
     serviceClient
       .from("characters")
-      .select("id, slug, approved")
+      .select("id, slug, approved, owner_user_id, voice_id, voice_pitch_semitones, voice_speed")
       .in("id", parsedBody.characterIds),
   ]);
 
@@ -220,8 +221,16 @@ export async function POST(request: Request) {
     );
   }
 
-  // Enforce AC-CHAR-2 server-side: only approved characters can be used
-  const approvedChars = (selectedChars ?? []).filter((c) => c.approved === true);
+  // Enforce AC-CHAR-2 + strict user isolation: only approved global chars or user's own approved chars
+  const approvedChars = (selectedChars ?? []).filter((c) =>
+    canUserUseCharacterInJob(
+      {
+        approved: Boolean(c.approved),
+        owner_user_id: (c.owner_user_id as string | null) ?? null,
+      },
+      user.id,
+    ),
+  );
   if (approvedChars.length === 0) {
     return NextResponse.json(
       { ok: false, error: "Please select at least one approved character." },
@@ -370,6 +379,15 @@ export async function POST(request: Request) {
     }
   }
 
+  const voiceProfiles: Record<string, { voice_id: string; pitch_factor: number; speed_factor: number }> = {};
+  for (const c of approvedChars) {
+    voiceProfiles[c.slug as string] = {
+      voice_id: (c.voice_id as string | null) ?? "piper_padmavathi",
+      pitch_factor: semitonesToPitchFactor(Number(c.voice_pitch_semitones ?? 0)),
+      speed_factor: clampVoiceSpeed(Number(c.voice_speed ?? 1.0)),
+    };
+  }
+
   // Step 4: Launch detached non-persistent Vercel Sandbox worker
   try {
     const dispatched = await dispatchDetachedJobWorker({
@@ -383,6 +401,7 @@ export async function POST(request: Request) {
       userId: user.id,
       degradedBackgrounds: true,
       characterPackUrls,
+      voiceProfiles,
     });
 
     await serviceClient

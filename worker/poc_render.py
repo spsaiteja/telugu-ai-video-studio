@@ -595,7 +595,7 @@ def compose_scene_frame(
 
 def main() -> None:
     if len(sys.argv) < 2:
-        raise SystemExit("Usage: poc_render.py <script.json> [--packs-dir <dir>]")
+        raise SystemExit("Usage: poc_render.py <script.json> [--packs-dir <dir>] [--voice-profiles <json>]")
 
     script_path = Path(sys.argv[1])
     packs_dir: Path | None = None
@@ -603,6 +603,23 @@ def main() -> None:
         idx = sys.argv.index("--packs-dir")
         if idx + 1 < len(sys.argv):
             packs_dir = Path(sys.argv[idx + 1])
+    if "--voice-profiles" in sys.argv:
+        idx = sys.argv.index("--voice-profiles")
+        if idx + 1 < len(sys.argv):
+            vp_path = Path(sys.argv[idx + 1])
+            if vp_path.is_file():
+                extra_profiles = json.loads(vp_path.read_text(encoding="utf-8"))
+                for slug, vp in extra_profiles.items():
+                    model_file = (
+                        f"{VOICES_DIR}/te_IN-venkatesh-medium.onnx"
+                        if vp.get("voice_id") == "piper_venkatesh"
+                        else f"{VOICES_DIR}/te_IN-padmavathi-medium.onnx"
+                    )
+                    VOICE_PROFILES[slug] = {
+                        "model": model_file,
+                        "pitch_factor": float(vp.get("pitch_factor", 1.0)),
+                        "speed_factor": float(vp.get("speed_factor", 1.0)),
+                    }
     script = json.loads(script_path.read_text(encoding="utf-8"))
     work = Path("/tmp/poc_work")
     work.mkdir(parents=True, exist_ok=True)

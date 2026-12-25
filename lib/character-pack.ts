@@ -14,6 +14,9 @@ export type MouthState = (typeof MOUTH_STATES)[number];
 export const ALLOWED_VOICE_IDS = ["piper_padmavathi", "piper_venkatesh"] as const;
 export type AllowedVoiceId = (typeof ALLOWED_VOICE_IDS)[number];
 
+export const MAX_CUSTOM_CHARACTERS_PER_USER = 10;
+export const MAX_CHARACTER_PNG_BYTES = 5 * 1024 * 1024; // 5 MB per expression PNG
+
 export const REQUIRED_MIN_PACK_SLOTS = REQUIRED_MIN_EXPRESSIONS.flatMap((expr) =>
   MOUTH_STATES.map((mouth) => `${expr}_${mouth}`),
 );
@@ -51,6 +54,7 @@ export interface SelectableCharacter {
   name_en: string;
   name_te: string;
   approved: boolean;
+  owner_user_id?: string | null;
 }
 
 /**
@@ -178,12 +182,52 @@ export function validateCharacterPack(assets: readonly CharacterAssetSlot[]): Pa
 }
 
 /**
- * Filters characters visible to end users (AC-CHAR-2: unapproved characters are hidden).
+ * Filters characters visible to end users (AC-CHAR-2 + strict user isolation).
+ * Regular users see approved global characters plus ONLY their own custom characters.
  */
 export function filterSelectableCharacters<T extends SelectableCharacter>(
   characters: readonly T[],
+  viewerUserId?: string,
 ): T[] {
-  return characters.filter((c) => c.approved === true);
+  return characters.filter((c) => {
+    const owner = c.owner_user_id ?? null;
+    if (owner === null) return c.approved === true;
+    return Boolean(viewerUserId && owner === viewerUserId);
+  });
+}
+
+export function canUserUseCharacterInJob(
+  character: Pick<SelectableCharacter, "approved" | "owner_user_id">,
+  userId: string,
+): boolean {
+  if (!character.approved) return false;
+  const owner = character.owner_user_id ?? null;
+  return owner === null || owner === userId;
+}
+
+export function canUserManageCharacter(
+  character: Pick<SelectableCharacter, "owner_user_id">,
+  userId: string,
+  role: "user" | "admin",
+): boolean {
+  if (role === "admin") return true;
+  return Boolean(character.owner_user_id && character.owner_user_id === userId);
+}
+
+/**
+ * Generates a collision-safe, URL-safe character slug scoped to the owner user.
+ */
+export function buildUserCharacterSlug(nameEn: string, ownerUserId: string, suffix = ""): string {
+  const shortOwner = ownerUserId.replace(/[^a-zA-Z0-9]/g, "").toLowerCase().slice(0, 6) || "usr";
+  const baseName =
+    nameEn
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 20) || "char";
+  const tail = suffix.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6);
+  const raw = tail ? `u_${shortOwner}_${baseName}_${tail}` : `u_${shortOwner}_${baseName}`;
+  return raw.slice(0, 40);
 }
 
 /**

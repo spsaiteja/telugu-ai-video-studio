@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { clampVoiceSpeed, semitonesToPitchFactor } from "@/lib/character-pack";
 import { getErrorMessage } from "@/lib/errors";
 import { getNextPendingStage, MAX_AUTO_RESUMES, type StageRecord } from "@/lib/job-machine";
 import { isResumableJobStatus, type JobStatus } from "@/lib/job-states";
@@ -122,8 +123,19 @@ export async function POST(
   const charIds = (job.character_ids as string[]) ?? [];
   const [{ data: chars }, { data: charAssets }] = await Promise.all([
     charIds.length
-      ? serviceClient.from("characters").select("id, slug").in("id", charIds)
-      : Promise.resolve({ data: [] as Array<{ id: string; slug: string }> }),
+      ? serviceClient
+          .from("characters")
+          .select("id, slug, voice_id, voice_pitch_semitones, voice_speed")
+          .in("id", charIds)
+      : Promise.resolve({
+          data: [] as Array<{
+            id: string;
+            slug: string;
+            voice_id: string | null;
+            voice_pitch_semitones: number | null;
+            voice_speed: number | null;
+          }>,
+        }),
     charIds.length
       ? serviceClient
           .from("character_assets")
@@ -150,6 +162,15 @@ export async function POST(
     }
   }
 
+  const voiceProfiles: Record<string, { voice_id: string; pitch_factor: number; speed_factor: number }> = {};
+  for (const c of chars ?? []) {
+    voiceProfiles[c.slug] = {
+      voice_id: c.voice_id ?? "piper_padmavathi",
+      pitch_factor: semitonesToPitchFactor(Number(c.voice_pitch_semitones ?? 0)),
+      speed_factor: clampVoiceSpeed(Number(c.voice_speed ?? 1.0)),
+    };
+  }
+
   const dispatched = await dispatchDetachedJobWorker({
     jobId: id,
     script,
@@ -161,6 +182,7 @@ export async function POST(
     userId: job.user_id as string,
     degradedBackgrounds: true,
     characterPackUrls,
+    voiceProfiles,
   });
 
   await serviceClient

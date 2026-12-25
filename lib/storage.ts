@@ -24,6 +24,7 @@ export interface StorageBackendAdapter {
   uploadPrivate(input: UploadObjectInput): Promise<{ key: string; bytes: number }>;
   createSignedGetUrl(key: string, expiresInSeconds?: number): Promise<string>;
   createSignedUploadUrl(key: string): Promise<SignedUploadTarget>;
+  remove(keys: string[]): Promise<void>;
 }
 
 export interface StorageClientFactoryOptions {
@@ -122,6 +123,14 @@ export class SupabaseStorageAdapter implements StorageBackendAdapter {
       token: data.token,
       path: data.path,
     };
+  }
+
+  async remove(keys: string[]): Promise<void> {
+    if (keys.length === 0) return;
+    const { error } = await this.client.storage.from(this.bucket).remove(keys);
+    if (error) {
+      throw new Error(`Supabase Storage remove failed: ${error.message}`);
+    }
   }
 }
 

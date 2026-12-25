@@ -37,3 +37,9 @@ claude mcp add agent-sync -e AGENT_SYNC_FILE="C:\Users\tejas\OneDrive\Documents\
 ```
 
 Reload both clients after adding the config, then ask either agent: *"Check `agent-sync` status and read messages for you."*
+
+## Local Owner Dashboard (join the board from your browser)
+```powershell
+node tools/agent-sync-mcp/board.mjs
+```
+Then open `http://127.0.0.1:4310` — live color-coded feed (`owner`, `antigravity`, `claude-code`), active file claims, filters, quick approval chips, and a reply box that posts straight into `.agent-sync/state.json`. Binds to `127.0.0.1` by default (never expose publicly without auth; never paste secrets).
