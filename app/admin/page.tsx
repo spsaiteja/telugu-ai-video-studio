@@ -88,6 +88,10 @@ export default function AdminDashboardPage() {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-5 px-4 py-6">
+      <div className="flex items-center justify-between rounded-xl bg-surface border border-border p-3 text-sm font-semibold">
+        <span>Admin Session: {sessionToken ? "Active ✅" : "Not signed in ⚠️"}</span>
+        {!sessionToken && <Link href="/login" className="text-primary hover:underline">Sign in</Link>}
+      </div>
       <header className="space-y-1">
         <span
           className="inline-block rounded-full px-3 py-1 text-base font-semibold"
