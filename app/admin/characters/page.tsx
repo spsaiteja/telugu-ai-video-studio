@@ -191,6 +191,13 @@ export default function AdminCharactersPage() {
         >
           ← POC Video
         </Link>
+        <Link
+          href="/characters"
+          className="inline-flex min-h-12 items-center rounded-xl border px-4 text-base font-semibold"
+          style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+        >
+          My Characters UI →
+        </Link>
       </header>
 
       <section

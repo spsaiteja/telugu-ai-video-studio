@@ -84,5 +84,27 @@
     "chitti": "Chitti",
     "thatha": "Thatha",
     "ammamma": "Ammamma"
-  }
+  },
+  "myCharactersTitle": "My Characters",
+  "myCharactersDesc": "Description (optional)",
+  "myCharactersCount": "My characters",
+  "myCharactersCreate": "+ Add Character",
+  "myCharactersCancel": "Cancel",
+  "myCharactersEmpty": "You have no custom characters yet. Click + Add Character to create your first one.",
+  "myCharactersLimitReached": "You have reached the 10-character limit. Delete an unused character to create a new one.",
+  "myCharactersNewTitle": "New character",
+  "myCharactersNameEn": "English name (required)",
+  "myCharactersNameTe": "Telugu name (required)",
+  "myCharactersCreateBtn": "Create character",
+  "myCharactersCreating": "Creating...",
+  "myCharactersRequired": "Please fill in both English and Telugu names.",
+  "myCharactersVoid": "Network error",
+  "myCharactersApproved": "Approved",
+  "myCharactersPending": "Pending approval",
+  "myCharactersCustom": "custom",
+  "myCharactersSprites": "Sprites",
+  "myCharactersAddPng": "+ PNG",
+  "myCharactersDelete": "Delete",
+  "myCharactersDeleteConfirm": "Delete this character? This cannot be undone.",
+  "myCharactersDeleteBtn": "Delete"
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getAccessToken } from "@/lib/supabase-browser";
 
 interface StatusPayload {
   kill_switch_on: boolean;
@@ -14,16 +15,31 @@ interface StatusPayload {
 
 export default function AdminDashboardPage() {
   const [jwt, setJwt] = useState("");
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [reason, setReason] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    let mounted = true;
+    getAccessToken().then((token) => {
+      if (mounted) setSessionToken(token);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  function authToken() {
+    return sessionToken ?? jwt.trim();
+  }
+
   async function loadStatus() {
     setBusy(true);
     setMsg(null);
     const res = await fetch("/api/status", {
-      headers: { Authorization: `Bearer ${jwt.trim()}` },
+      headers: { Authorization: `Bearer ${authToken()}` },
       cache: "no-store",
     });
     const data = (await res.json()) as StatusPayload & { ok?: boolean; error?: string };
@@ -44,7 +60,7 @@ export default function AdminDashboardPage() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${jwt.trim()}`,
+        Authorization: `Bearer ${authToken()}`,
       },
       body: JSON.stringify({ on: nextOn, reason }),
     });
@@ -59,7 +75,7 @@ export default function AdminDashboardPage() {
     setMsg(null);
     const res = await fetch("/api/admin/cleanup", {
       method: "POST",
-      headers: { Authorization: `Bearer ${jwt.trim()}` },
+      headers: { Authorization: `Bearer ${authToken()}` },
     });
     const data = (await res.json()) as { deleted_count?: number; freed_bytes?: number; error?: string };
     setMsg(
@@ -99,7 +115,7 @@ export default function AdminDashboardPage() {
         </label>
         <button
           type="button"
-          disabled={!jwt.trim() || busy}
+          disabled={!authToken() || busy}
           onClick={() => void loadStatus()}
           className="min-h-12 rounded-xl px-5 text-base font-bold text-white disabled:opacity-50"
           style={{ backgroundColor: "var(--primary)" }}

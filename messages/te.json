@@ -84,5 +84,27 @@
     "chitti": "చిట్టి",
     "thatha": "తాత",
     "ammamma": "అమ్మమ్మ"
-  }
+  },
+  "myCharactersTitle": "నా పాత్రలు",
+  "myCharactersDesc": "వివరణ (ఐచ్ఛికం)",
+  "myCharactersCount": "నా పాత్రలు",
+  "myCharactersCreate": "+ పాత్ర జోడించు",
+  "myCharactersCancel": "రద్దు",
+  "myCharactersEmpty": "మీకు ఇంకా స్వంత పాత్రలు లేవు. మీ మొదటి పాత్రను సృష్టించడానికి + పాత్ర జోడించు క్లిక్ చేయండి.",
+  "myCharactersLimitReached": "మీకు 10 పాత్రల పరిమితి చేరింది. కొత్త పాత్ర సృష్టించడానికి వాడకం లేని పాత్రను తీసివేయండి.",
+  "myCharactersNewTitle": "కొత్త పాత్ర",
+  "myCharactersNameEn": "ఇంగ్లిష్ పేరు (తప్పనిసరి)",
+  "myCharactersNameTe": "తెలుగు పేరు (తప్పనిసరి)",
+  "myCharactersCreateBtn": "పాత్ర సృష్టించు",
+  "myCharactersCreating": "సృష్టిస్తున్నా...",
+  "myCharactersRequired": "ఇంగ్లిష్ మరియు తెలుగు పేర్లు రెండూ నమోదు చేయాలి.",
+  "myCharactersVoid": "నెట్‌వర్క్ లోపం",
+  "myCharactersApproved": "ఆమోదించబడింది ✓",
+  "myCharactersPending": "ఆమోదన కొరత",
+  "myCharactersCustom": " · స్వంతం",
+  "myCharactersSprites": "స్ప్రైట్లు",
+  "myCharactersAddPng": "+ PNG",
+  "myCharactersDelete": "తీసివేయి",
+  "myCharactersDeleteConfirm": "ఈ పాత్రను తీసివేసితే ఇది తిరిగి తీసుకోలేదు.",
+  "myCharactersDeleteBtn": "తీసివేయి"
 }

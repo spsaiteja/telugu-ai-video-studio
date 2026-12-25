@@ -120,6 +120,17 @@ export function AppShell({ children, showNav = true }: AppShellProps) {
           >
             {t.navLibrary}
           </Link>
+          <Link
+            href="/characters"
+            className="flex min-h-12 flex-1 items-center justify-center rounded-xl text-base font-semibold"
+            style={
+              pathname === "/characters"
+                ? { backgroundColor: "var(--primary-soft)", color: "var(--primary)" }
+                : { color: "var(--text-muted)" }
+            }
+          >
+            {t.previewCharactersTitle}
+          </Link>
           <button
             type="button"
             onClick={() => void signOut()}
