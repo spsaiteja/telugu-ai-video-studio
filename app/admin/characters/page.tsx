@@ -54,6 +54,7 @@ export default function AdminCharactersPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewUrlById, setPreviewUrlById] = useState<Record<string, string>>({});
+  const [showManualJwt, setShowManualJwt] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -125,7 +126,7 @@ export default function AdminCharactersPage() {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${jwt.trim()}`,
+          Authorization: `Bearer ${authToken()}`,
         },
         body: JSON.stringify({ id, ...patch }),
       });
@@ -150,7 +151,7 @@ export default function AdminCharactersPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${jwt.trim()}`,
+          Authorization: `Bearer ${authToken()}`,
         },
         body: JSON.stringify({
           voice_id: char.voice_id ?? "piper_padmavathi",
@@ -208,19 +209,37 @@ export default function AdminCharactersPage() {
         className="space-y-3 rounded-2xl border p-4"
         style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
       >
-        <label className="block space-y-1 text-base font-semibold">
-          <span>
-            Admin Supabase Session JWT (auto-loaded from session — paste fallback below)
-          </span>
-          <input
-            type="password"
-            value={jwt}
-            onChange={(e) => setJwt(e.target.value)}
-            placeholder="Paste admin access_token"
-            className="min-h-12 w-full rounded-xl border px-3 text-base"
-            style={{ backgroundColor: "var(--bg)", borderColor: "var(--border)" }}
-          />
-        </label>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl border p-3 text-sm font-semibold">
+            <span>Admin Session: {sessionToken ? "Active — auto-loaded ✅" : "Not signed in ⚠️"}</span>
+            {sessionToken ? null : (
+              <Link href="/login" className="text-primary hover:underline">
+                Sign in →
+              </Link>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowManualJwt((prev) => !prev)}
+            className="min-h-10 self-start rounded-xl border px-4 text-base font-semibold"
+            style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+          >
+            {showManualJwt ? "Hide manual token" : "Use manual token (optional)"}
+          </button>
+          {showManualJwt && (
+            <label className="block space-y-1 text-sm font-semibold">
+              <span>Paste admin access_token (optional override)</span>
+              <input
+                type="password"
+                value={jwt}
+                onChange={(e) => setJwt(e.target.value)}
+                placeholder="Paste admin access_token"
+                className="min-h-12 w-full rounded-xl border px-3 text-base"
+                style={{ backgroundColor: "var(--bg)", borderColor: "var(--border)" }}
+              />
+            </label>
+          )}
+        </div>
         <button
           type="button"
           disabled={!authToken() || busy !== null}

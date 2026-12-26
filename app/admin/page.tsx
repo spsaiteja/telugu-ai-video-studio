@@ -20,6 +20,7 @@ export default function AdminDashboardPage() {
   const [reason, setReason] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showManualJwt, setShowManualJwt] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -107,16 +108,35 @@ export default function AdminDashboardPage() {
         style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
       >
         <label className="block space-y-1 text-base font-semibold">
-          <span>Admin Supabase Session JWT (memory only)</span>
+          <span>Admin Session: {sessionToken ? "Active — auto-loaded ✅" : "Not signed in ⚠️"}</span>
+          {sessionToken ? (
+            <span className="text-sm font-normal" style={{ color: "var(--text-muted)" }}>
+              Open /login to sign in. You can paste a manual token below if needed.
+            </span>
+          ) : (
+            <Link href="/login" className="text-sm font-semibold text-primary hover:underline">
+              Sign in to Studio →
+            </Link>
+          )}
+        </label>
+        <button
+          type="button"
+          onClick={() => setShowManualJwt((prev) => !prev)}
+          className="min-h-10 self-start rounded-xl border px-4 text-base font-semibold"
+          style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+        >
+          {showManualJwt ? "Hide manual token" : "Use manual token (optional)"}
+        </button>
+        {showManualJwt && (
           <input
             type="password"
             value={jwt}
             onChange={(e) => setJwt(e.target.value)}
-            placeholder="Paste admin access_token"
+            placeholder="Paste admin access_token (optional)"
             className="min-h-12 w-full rounded-xl border px-3 text-base"
             style={{ backgroundColor: "var(--bg)", borderColor: "var(--border)" }}
           />
-        </label>
+        )}
         <button
           type="button"
           disabled={!authToken() || busy}
