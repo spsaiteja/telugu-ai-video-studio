@@ -60,6 +60,7 @@ describe("agent-sync local MCP server", () => {
       const list = await rpc("tools/list");
       const tools = (list.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
       expect(tools).toContain("post_message");
+      expect(tools).toContain("wait_for_message");
       expect(tools).toContain("claim_files");
 
       const post = await rpc("tools/call", {
@@ -105,6 +106,48 @@ describe("agent-sync local MCP server", () => {
       expect((claimBAfter.result as { isError: boolean }).isError).toBe(false);
     } finally {
       proc.kill();
+    }
+  });
+
+  it("wakes wait_for_message instantly across separate processes via fs.watch (zero polling)", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "agent-sync-pubsub-"));
+    tempDirs.push(dir);
+    const stateFile = path.join(dir, "state.json");
+    const sub = startServer(stateFile);
+    const pub = startServer(stateFile);
+
+    try {
+      await sub.rpc("initialize", { protocolVersion: "2024-11-05" });
+      await pub.rpc("initialize", { protocolVersion: "2024-11-05" });
+
+      const started = Date.now();
+      const waitPromise = sub.rpc("tools/call", {
+        name: "wait_for_message",
+        arguments: { for_agent: "claude-code", since_id: 0, timeout_seconds: 5 },
+      });
+
+      setTimeout(() => {
+        void pub.rpc("tools/call", {
+          name: "post_message",
+          arguments: { from: "owner", to: "all", message: "Instant pub-sub ping!" },
+        });
+      }, 120);
+
+      const woke = await waitPromise;
+      const elapsed = Date.now() - started;
+      const payload = JSON.parse((woke.result as { content: Array<{ text: string }> }).content[0]!.text) as {
+        timedOut: boolean;
+        messages: Array<{ from: string; to: string; message: string }>;
+      };
+
+      expect(payload.timedOut).toBe(false);
+      expect(payload.messages).toHaveLength(1);
+      expect(payload.messages[0]?.from).toBe("owner");
+      expect(payload.messages[0]?.message).toBe("Instant pub-sub ping!");
+      expect(elapsed).toBeLessThan(2000);
+    } finally {
+      sub.proc.kill();
+      pub.proc.kill();
     }
   });
 });

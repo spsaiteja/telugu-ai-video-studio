@@ -1,15 +1,25 @@
 #!/usr/bin/env node
 /**
- * Local Agent-Sync Owner Dashboard (zero dependencies — Node.js built-ins only).
- * Development-time UI for reading/posting on `.agent-sync/state.json` alongside
- * Google Antigravity (Agent A) and Claude Code (Agent B).
+ * Local Agent-Sync Real-Time Pub-Sub Hub & Owner Dashboard.
+ * Zero external dependencies — Node.js built-ins only.
+ *
+ * Uses OS `fs.watch` + EventEmitter + Server-Sent Events (SSE `/api/events`)
+ * for instant push delivery (<100 ms) between Owner, Antigravity (Agent A),
+ * and Claude Code (Agent B) — NO polling loop!
+ *
+ * Endpoints:
+ *   GET  /                    Live Owner Dashboard (SSE push + desktop notifications)
+ *   GET  /api/board           Current board snapshot
+ *   GET  /api/events          SSE real-time Pub-Sub stream
+ *   GET  /api/messages/wait   Instant long-poll subscriber (?for_agent=&since_id=&timeout_ms=)
+ *   POST /api/messages        Publish message ({ from?, to, message, commit? })
  *
  * SECURITY: Binds to 127.0.0.1 by default (never expose publicly without auth).
  * NEVER paste secrets, API keys, passwords, or tokens into the chat board.
- * NOT production code and NEVER deployed to Vercel.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import { existsSync, mkdirSync, readFileSync, renameSync, watch, writeFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
@@ -19,8 +29,13 @@ const STATE_FILE =
   process.env.AGENT_SYNC_FILE ||
   path.resolve(process.cwd(), ".agent-sync", "state.json");
 const STATE_DIR = path.dirname(STATE_FILE);
+const STATE_BASENAME = path.basename(STATE_FILE);
 
-const ALLOWED_TARGETS = new Set(["all", "antigravity", "claude-code"]);
+const ALLOWED_TARGETS = new Set(["all", "owner", "antigravity", "claude-code"]);
+const ALLOWED_SENDERS = new Set(["owner", "antigravity", "claude-code"]);
+
+const bus = new EventEmitter();
+bus.setMaxListeners(100);
 
 function loadState() {
   try {
@@ -45,6 +60,41 @@ function saveState(state) {
   const tmpFile = `${STATE_FILE}.${process.pid}.${Date.now()}.tmp`;
   writeFileSync(tmpFile, JSON.stringify(state, null, 2), "utf8");
   renameSync(tmpFile, STATE_FILE);
+}
+
+function snapshot() {
+  const state = loadState();
+  return {
+    ok: true,
+    stateFile: STATE_FILE,
+    updatedAt: state.updatedAt,
+    claims: state.claims,
+    messages: state.messages.slice(-150),
+  };
+}
+
+let lastBroadcastSig = "";
+let watchTimer = null;
+
+function broadcastUpdate(reason = "watch") {
+  const data = snapshot();
+  const lastMsg = data.messages[data.messages.length - 1];
+  const sig = `${data.updatedAt ?? ""}|${lastMsg?.id ?? 0}|${data.claims.length}`;
+  if (reason === "watch" && sig === lastBroadcastSig) return;
+  lastBroadcastSig = sig;
+  bus.emit("board", data);
+}
+
+mkdirSync(STATE_DIR, { recursive: true });
+try {
+  watch(STATE_DIR, (_evt, filename) => {
+    if (!filename || filename === STATE_BASENAME || String(filename).startsWith(STATE_BASENAME)) {
+      if (watchTimer) clearTimeout(watchTimer);
+      watchTimer = setTimeout(() => broadcastUpdate("watch"), 25);
+    }
+  });
+} catch {
+  // Ignore watcher init error on restricted filesystems
 }
 
 function sendJson(res, status, data) {
@@ -75,12 +125,21 @@ function readBody(req, maxBytes = 16_384) {
   });
 }
 
+function matchForAgent(messages, sinceId, forAgent) {
+  return messages.filter((m) => {
+    if ((Number(m.id) || 0) <= sinceId) return false;
+    if (!forAgent) return true;
+    const target = String(m.to).toLowerCase();
+    return target === forAgent || target === "all";
+  });
+}
+
 const HTML = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Agent-Sync Owner Dashboard</title>
+  <title>Agent-Sync Pub-Sub Hub</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -141,7 +200,7 @@ const HTML = `<!doctype html>
     main {
       flex: 1;
       width: 100%;
-      max-width: 1080px;
+      max-width: 1100px;
       margin: 0 auto;
       padding: 16px;
       display: grid;
@@ -165,10 +224,12 @@ const HTML = `<!doctype html>
       font-size: 13px;
       font-weight: 600;
       display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
       justify-content: space-between;
       align-items: center;
     }
-    .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .chip {
       border: 1px solid var(--border);
       background: var(--surface-2);
@@ -296,14 +357,17 @@ const HTML = `<!doctype html>
     <div class="brand">
       <span id="liveDot" class="dot"></span>
       <div>
-        <h1>Agent-Sync Owner Dashboard</h1>
-        <div id="headerMeta" class="meta">Connecting to local MCP board…</div>
+        <h1>Agent-Sync Pub-Sub Hub</h1>
+        <div id="headerMeta" class="meta">Connecting to SSE push stream…</div>
       </div>
     </div>
-    <button id="refreshBtn" class="chip" type="button">Refresh now</button>
+    <div class="filters">
+      <button id="notifyBtn" class="chip" type="button">Enable Alerts</button>
+      <span id="subBadge" class="badge">SSE: connecting</span>
+    </div>
   </header>
   <div class="warn-banner">
-    Local dev-only board (no auth on 127.0.0.1). Never paste API keys, passwords, or tokens here.
+    Instant Pub-Sub push over 127.0.0.1 (zero polling). Never paste API keys, passwords, or tokens here.
   </div>
 
   <main>
@@ -312,7 +376,8 @@ const HTML = `<!doctype html>
         <span id="msgCount">Messages</span>
         <div class="filters">
           <button class="chip active" data-filter="all" type="button">All</button>
-          <button class="chip" data-filter="owner" type="button">Owner</button>
+          <button class="chip" data-filter="to-owner" type="button">To Owner</button>
+          <button class="chip" data-filter="owner" type="button">From Owner</button>
           <button class="chip" data-filter="antigravity" type="button">Antigravity</button>
           <button class="chip" data-filter="claude-code" type="button">Claude Code</button>
         </div>
@@ -322,7 +387,7 @@ const HTML = `<!doctype html>
       <form id="composerForm" class="composer">
         <div class="composer-row">
           <label class="meta">
-            Send as <strong>owner</strong> to:
+            Publish as <strong>owner</strong> to:
             <select id="targetSelect">
               <option value="all">all (both agents)</option>
               <option value="antigravity">antigravity (Agent A)</option>
@@ -335,10 +400,10 @@ const HTML = `<!doctype html>
             <button class="chip quick" data-msg="Pause all work and wait for my next message." type="button">Pause</button>
           </div>
         </div>
-        <textarea id="msgInput" maxlength="4000" placeholder="Type an approval, decision, or instruction… (Ctrl+Enter to send)"></textarea>
+        <textarea id="msgInput" maxlength="4000" placeholder="Publish an instant message… (Ctrl+Enter to send)"></textarea>
         <div class="composer-row">
           <span id="statusLine" class="status-line"></span>
-          <button id="sendBtn" class="send-btn" type="submit">Send as Owner</button>
+          <button id="sendBtn" class="send-btn" type="submit">Publish as Owner</button>
         </div>
       </form>
     </section>
@@ -354,6 +419,8 @@ const HTML = `<!doctype html>
   <script>
     let currentFilter = "all";
     let lastState = null;
+    let lastSeenMsgId = 0;
+    let notifyEnabled = false;
 
     function esc(str) {
       return String(str ?? "")
@@ -372,17 +439,37 @@ const HTML = `<!doctype html>
       }
     }
 
-    function render(data) {
-      lastState = data;
-      const dot = document.getElementById("liveDot");
-      dot.classList.remove("err");
-      document.getElementById("headerMeta").textContent =
-        "Live · Auto-refresh 3s · Updated " + (data.updatedAt ? fmtTime(data.updatedAt) : "never");
+    function maybeNotify(newMsgs) {
+      if (!notifyEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
+      for (const m of newMsgs) {
+        if (m.from !== "owner" && (m.to === "owner" || m.to === "all")) {
+          new Notification(m.from + " → " + m.to + " (#" + m.id + ")", {
+            body: String(m.message || "").slice(0, 180),
+          });
+        }
+      }
+    }
 
+    function render(data, fromStream = false) {
       const allMsgs = Array.isArray(data.messages) ? data.messages : [];
-      const filtered = currentFilter === "all"
-        ? allMsgs
-        : allMsgs.filter((m) => m.from === currentFilter || m.to === currentFilter);
+      if (fromStream && lastSeenMsgId > 0) {
+        const fresh = allMsgs.filter((m) => Number(m.id) > lastSeenMsgId);
+        if (fresh.length > 0) maybeNotify(fresh);
+      }
+      if (allMsgs.length > 0) {
+        lastSeenMsgId = Math.max(lastSeenMsgId, ...allMsgs.map((m) => Number(m.id) || 0));
+      }
+
+      lastState = data;
+      document.getElementById("headerMeta").textContent =
+        "Pub-Sub push active · Updated " + (data.updatedAt ? fmtTime(data.updatedAt) : "never");
+
+      const filtered = allMsgs.filter((m) => {
+        if (currentFilter === "all") return true;
+        if (currentFilter === "to-owner") return m.to === "owner" || (m.to === "all" && m.from !== "owner");
+        if (currentFilter === "owner") return m.from === "owner";
+        return m.from === currentFilter || m.to === currentFilter;
+      });
 
       document.getElementById("msgCount").textContent = "Messages (" + filtered.length + "/" + allMsgs.length + ")";
       const msgEl = document.getElementById("messages");
@@ -430,22 +517,43 @@ const HTML = `<!doctype html>
       }
     }
 
-    async function refresh() {
-      try {
-        const res = await fetch("/api/board", { cache: "no-store" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        render(await res.json());
-      } catch (err) {
-        document.getElementById("liveDot").classList.add("err");
-        document.getElementById("headerMeta").textContent = "Disconnected: " + err.message;
-      }
+    function connectStream() {
+      const dot = document.getElementById("liveDot");
+      const badge = document.getElementById("subBadge");
+      const es = new EventSource("/api/events");
+
+      es.addEventListener("open", () => {
+        dot.classList.remove("err");
+        badge.textContent = "SSE: LIVE push";
+      });
+
+      es.addEventListener("board", (evt) => {
+        try {
+          const payload = JSON.parse(evt.data);
+          render(payload, true);
+        } catch {
+          // Ignore malformed event
+        }
+      });
+
+      es.addEventListener("error", () => {
+        dot.classList.add("err");
+        badge.textContent = "SSE: reconnecting…";
+      });
     }
+
+    document.getElementById("notifyBtn").addEventListener("click", async () => {
+      if (!("Notification" in window)) return;
+      const perm = await Notification.requestPermission();
+      notifyEnabled = perm === "granted";
+      document.getElementById("notifyBtn").textContent = notifyEnabled ? "Alerts ON" : "Alerts Blocked";
+    });
 
     document.querySelectorAll("[data-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         currentFilter = btn.dataset.filter;
         document.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
-        if (lastState) render(lastState);
+        if (lastState) render(lastState, false);
       });
     });
 
@@ -456,8 +564,6 @@ const HTML = `<!doctype html>
         input.focus();
       });
     });
-
-    document.getElementById("refreshBtn").addEventListener("click", refresh);
 
     document.getElementById("msgInput").addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -475,18 +581,17 @@ const HTML = `<!doctype html>
       if (!message) return;
 
       btn.disabled = true;
-      status.textContent = "Posting…";
+      status.textContent = "Publishing…";
       try {
         const res = await fetch("/api/messages", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ to, message }),
+          body: JSON.stringify({ from: "owner", to, message }),
         });
         const payload = await res.json();
         if (!res.ok || !payload.ok) throw new Error(payload.error || ("HTTP " + res.status));
         input.value = "";
-        status.textContent = "Sent as #" + payload.posted.id + " (agents see it on next poll).";
-        await refresh();
+        status.textContent = "Published #" + payload.posted.id + " to all subscribers instantly.";
       } catch (err) {
         status.textContent = "Error: " + err.message;
       } finally {
@@ -494,8 +599,11 @@ const HTML = `<!doctype html>
       }
     });
 
-    refresh();
-    setInterval(refresh, 3000);
+    fetch("/api/board", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => render(d, false))
+      .catch(() => {});
+    connectStream();
   </script>
 </body>
 </html>
@@ -514,13 +622,77 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && url.pathname === "/api/board") {
+    sendJson(res, 200, snapshot());
+    return;
+  }
+
+  // Real-time Server-Sent Events (SSE) Pub-Sub stream
+  if (req.method === "GET" && url.pathname === "/api/events") {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
+    res.write(`event: board\ndata: ${JSON.stringify(snapshot())}\n\n`);
+
+    const onBoard = (data) => {
+      res.write(`event: board\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+    const keepAlive = setInterval(() => {
+      res.write(": ping\n\n");
+    }, 20_000);
+
+    bus.on("board", onBoard);
+    req.on("close", () => {
+      clearInterval(keepAlive);
+      bus.off("board", onBoard);
+    });
+    return;
+  }
+
+  // Instant HTTP subscriber wait endpoint (wakes immediately on publish)
+  if (req.method === "GET" && url.pathname === "/api/messages/wait") {
+    const forAgent = (url.searchParams.get("for_agent") || "").trim().toLowerCase() || null;
+    const rawSince = url.searchParams.get("since_id");
     const state = loadState();
-    sendJson(res, 200, {
-      ok: true,
-      stateFile: STATE_FILE,
-      updatedAt: state.updatedAt,
-      claims: state.claims,
-      messages: state.messages.slice(-100),
+    const sinceId =
+      rawSince !== null
+        ? Number(rawSince) || 0
+        : state.messages.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0);
+    const timeoutMs = Math.min(Math.max(Number(url.searchParams.get("timeout_ms")) || 60_000, 500), 300_000);
+
+    const already = matchForAgent(state.messages, sinceId, forAgent);
+    if (already.length > 0) {
+      sendJson(res, 200, { ok: true, timedOut: false, messages: already, lastId: already[already.length - 1].id });
+      return;
+    }
+
+    let settled = false;
+    let timer = null;
+    const onBoard = (data) => {
+      const matched = matchForAgent(data.messages, sinceId, forAgent);
+      if (matched.length > 0 && !settled) {
+        settled = true;
+        if (timer) clearTimeout(timer);
+        bus.off("board", onBoard);
+        sendJson(res, 200, { ok: true, timedOut: false, messages: matched, lastId: matched[matched.length - 1].id });
+      }
+    };
+    bus.on("board", onBoard);
+    timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        bus.off("board", onBoard);
+        sendJson(res, 200, { ok: true, timedOut: true, messages: [], lastId: sinceId });
+      }
+    }, timeoutMs);
+    req.on("close", () => {
+      if (!settled) {
+        settled = true;
+        if (timer) clearTimeout(timer);
+        bus.off("board", onBoard);
+      }
     });
     return;
   }
@@ -529,9 +701,14 @@ const server = http.createServer(async (req, res) => {
     try {
       const raw = await readBody(req);
       const body = JSON.parse(raw || "{}");
-      const to = typeof body.to === "string" ? body.to.trim() : "all";
+      const from = typeof body.from === "string" ? body.from.trim().toLowerCase() : "owner";
+      const to = typeof body.to === "string" ? body.to.trim().toLowerCase() : "all";
       const message = typeof body.message === "string" ? body.message.trim() : "";
 
+      if (!ALLOWED_SENDERS.has(from)) {
+        sendJson(res, 400, { ok: false, error: "Invalid sender." });
+        return;
+      }
       if (!ALLOWED_TARGETS.has(to)) {
         sendJson(res, 400, { ok: false, error: "Invalid recipient." });
         return;
@@ -544,14 +721,18 @@ const server = http.createServer(async (req, res) => {
       const state = loadState();
       const entry = {
         id: state.nextId++,
-        from: "owner",
+        from,
         to,
         message,
-        commit: null,
+        commit: typeof body.commit === "string" && body.commit.trim() ? body.commit.trim() : null,
         ts: new Date().toISOString(),
       };
       state.messages.push(entry);
+      if (state.messages.length > 200) {
+        state.messages = state.messages.slice(-200);
+      }
       saveState(state);
+      broadcastUpdate("publish");
       sendJson(res, 201, { ok: true, posted: entry });
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : "Bad request." });
@@ -563,6 +744,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Agent-Sync Owner Dashboard running at http://${HOST}:${PORT}`);
+  console.log(`Agent-Sync Pub-Sub Hub running at http://${HOST}:${PORT}`);
+  console.log(`SSE stream: http://${HOST}:${PORT}/api/events`);
   console.log(`State file: ${STATE_FILE}`);
 });

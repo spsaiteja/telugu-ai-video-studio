@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Local Agent-to-Agent Sync MCP Server (stdio JSON-RPC 2.0).
+ * Local Agent-to-Agent Sync MCP Server (stdio JSON-RPC 2.0) — with true Pub-Sub wait.
  * Zero external dependencies — Node.js built-ins only.
- * Development-time coordination between Google Antigravity (Agent A)
+ * Development-time coordination between Owner, Google Antigravity (Agent A),
  * and Claude Code (Agent B). NOT production code.
  */
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, watch, writeFileSync } from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 
@@ -15,6 +15,7 @@ const STATE_FILE =
   path.resolve(process.cwd(), ".agent-sync", "state.json");
 
 const STATE_DIR = path.dirname(STATE_FILE);
+const STATE_BASENAME = path.basename(STATE_FILE);
 
 function loadState() {
   try {
@@ -42,6 +43,100 @@ function saveState(state) {
   renameSync(tmpFile, STATE_FILE);
 }
 
+function filterMatchingMessages(messages, sinceId, forAgent) {
+  let list = messages.filter((m) => m.id > sinceId);
+  if (forAgent) {
+    const targetName = forAgent.toLowerCase();
+    list = list.filter((m) => {
+      const target = String(m.to).toLowerCase();
+      return target === targetName || target === "all";
+    });
+  }
+  return list;
+}
+
+function waitForNewMessage({ forAgent, sinceId, timeoutSeconds }) {
+  const timeoutMs = Math.min(Math.max(Number(timeoutSeconds) || 60, 1), 300) * 1000;
+  const baselineId =
+    typeof sinceId === "number"
+      ? sinceId
+      : loadState().messages.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0);
+
+  // Return immediately if matching messages already exist
+  const initial = filterMatchingMessages(loadState().messages, baselineId, forAgent);
+  if (initial.length > 0) {
+    return Promise.resolve({
+      ok: true,
+      timedOut: false,
+      messages: initial,
+      lastId: initial[initial.length - 1].id,
+      stateFile: STATE_FILE,
+    });
+  }
+
+  mkdirSync(STATE_DIR, { recursive: true });
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let watcher = null;
+    let timer = null;
+
+    function finish(payload) {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (watcher) {
+        try {
+          watcher.close();
+        } catch {
+          // Ignore watcher close errors
+        }
+      }
+      resolve(payload);
+    }
+
+    function check() {
+      const state = loadState();
+      const matched = filterMatchingMessages(state.messages, baselineId, forAgent);
+      if (matched.length > 0) {
+        finish({
+          ok: true,
+          timedOut: false,
+          messages: matched,
+          lastId: matched[matched.length - 1].id,
+          stateFile: STATE_FILE,
+        });
+      }
+    }
+
+    try {
+      watcher = watch(STATE_DIR, (_eventType, filename) => {
+        if (!filename || filename === STATE_BASENAME || String(filename).startsWith(STATE_BASENAME)) {
+          setTimeout(check, 20);
+        }
+      });
+      watcher.on("error", () => {
+        // Non-fatal; fallback timeout still resolves cleanly
+      });
+    } catch {
+      // Non-fatal fallback
+    }
+
+    timer = setTimeout(() => {
+      finish({
+        ok: true,
+        timedOut: true,
+        messages: [],
+        lastId: baselineId,
+        stateFile: STATE_FILE,
+      });
+    }, timeoutMs);
+
+    // Re-check once after attaching watcher to avoid race conditions
+    check();
+  });
+}
+
 function pathsOverlap(a, b) {
   const normA = a.replace(/\\/g, "/").replace(/\/+$/, "");
   const normB = b.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -61,12 +156,12 @@ const TOOLS = [
   {
     name: "post_message",
     description:
-      "Post a message to the shared agent coordination board (Antigravity <-> Claude Code).",
+      "Publish a message to the shared agent coordination board (owner <-> antigravity <-> claude-code). Instantly wakes SSE dashboard & fs.watch subscribers.",
     inputSchema: {
       type: "object",
       properties: {
-        from: { type: "string", description: "Sender name, e.g. antigravity or claude-code" },
-        to: { type: "string", description: "Recipient name, e.g. claude-code, antigravity, or all" },
+        from: { type: "string", description: "Sender name: owner, antigravity, or claude-code" },
+        to: { type: "string", description: "Recipient: owner, antigravity, claude-code, or all" },
         message: { type: "string", description: "Message content" },
         commit: { type: "string", description: "Optional git commit SHA referenced" },
       },
@@ -80,9 +175,23 @@ const TOOLS = [
       type: "object",
       properties: {
         since_id: { type: "number", description: "Return only messages with id > since_id" },
-        for_agent: { type: "string", description: "Filter to messages addressed to this agent or 'all'" },
+        for_agent: { type: "string", description: "Filter to messages addressed to this participant or 'all'" },
         limit: { type: "number", description: "Maximum number of most-recent messages (default 20)" },
       },
+    },
+  },
+  {
+    name: "wait_for_message",
+    description:
+      "Subscribe via OS fs.watch (zero polling!) and return instantly when a new message arrives for this agent or 'all'.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        for_agent: { type: "string", description: "Recipient to subscribe for: antigravity, claude-code, or owner" },
+        since_id: { type: "number", description: "Return only messages with id > since_id (defaults to current latest)" },
+        timeout_seconds: { type: "number", description: "Max seconds to wait (1-300, default 60)" },
+      },
+      required: ["for_agent"],
     },
   },
   {
@@ -129,7 +238,7 @@ const TOOLS = [
   },
 ];
 
-function handleToolCall(name, args = {}) {
+async function handleToolCall(name, args = {}) {
   if (name === "post_message") {
     const from = String(args.from ?? "").trim();
     const to = String(args.to ?? "").trim();
@@ -147,7 +256,6 @@ function handleToolCall(name, args = {}) {
       ts: new Date().toISOString(),
     };
     state.messages.push(entry);
-    // Keep last 200 messages bounded
     if (state.messages.length > 200) {
       state.messages = state.messages.slice(-200);
     }
@@ -158,16 +266,9 @@ function handleToolCall(name, args = {}) {
   if (name === "read_messages") {
     const state = loadState();
     const sinceId = typeof args.since_id === "number" ? args.since_id : 0;
-    const forAgent = args.for_agent ? String(args.for_agent).trim().toLowerCase() : null;
+    const forAgent = args.for_agent ? String(args.for_agent).trim() : null;
     const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100);
-
-    let list = state.messages.filter((m) => m.id > sinceId);
-    if (forAgent) {
-      list = list.filter((m) => {
-        const target = String(m.to).toLowerCase();
-        return target === forAgent || target === "all";
-      });
-    }
+    const list = filterMatchingMessages(state.messages, sinceId, forAgent);
     return {
       isError: false,
       data: {
@@ -177,6 +278,19 @@ function handleToolCall(name, args = {}) {
         stateFile: STATE_FILE,
       },
     };
+  }
+
+  if (name === "wait_for_message") {
+    const forAgent = String(args.for_agent ?? "").trim();
+    if (!forAgent) {
+      return { isError: true, data: { error: "for_agent is required." } };
+    }
+    const data = await waitForNewMessage({
+      forAgent,
+      sinceId: typeof args.since_id === "number" ? args.since_id : undefined,
+      timeoutSeconds: args.timeout_seconds,
+    });
+    return { isError: false, data };
   }
 
   if (name === "claim_files") {
@@ -268,7 +382,7 @@ function send(obj) {
   process.stdout.write(`${JSON.stringify(obj)}\n`);
 }
 
-function handleRequest(req) {
+async function handleRequest(req) {
   const { id, method, params } = req;
   if (method === "notifications/initialized" || id === undefined) {
     return;
@@ -281,7 +395,7 @@ function handleRequest(req) {
       result: {
         protocolVersion: params?.protocolVersion ?? "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: "agent-sync", version: "1.0.0" },
+        serverInfo: { name: "agent-sync", version: "2.0.0" },
       },
     });
     return;
@@ -298,7 +412,7 @@ function handleRequest(req) {
   }
 
   if (method === "tools/call") {
-    const outcome = handleToolCall(params?.name, params?.arguments);
+    const outcome = await handleToolCall(params?.name, params?.arguments);
     send({
       jsonrpc: "2.0",
       id,
@@ -322,7 +436,8 @@ rl.on("line", (line) => {
   const trimmed = line.trim();
   if (!trimmed) return;
   try {
-    handleRequest(JSON.parse(trimmed));
+    const parsed = JSON.parse(trimmed);
+    void handleRequest(parsed);
   } catch (err) {
     send({
       jsonrpc: "2.0",
